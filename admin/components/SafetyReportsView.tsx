@@ -46,6 +46,8 @@ export function SafetyReportsView({ token, search }: { token: string; search: st
   useEffect(() => { void load(); }, [token]);
 
   const update = async (id: string, status: 'IN_REVIEW' | 'RESOLVED' | 'DISMISSED') => {
+    if (status === 'RESOLVED' && !window.confirm('Mark this safety report as resolved?')) return;
+    if (status === 'DISMISSED' && !window.confirm('Dismiss this safety report? It will leave the open review queue.')) return;
     setBusyId(id);
     setError('');
     setNotice('');

@@ -62,6 +62,7 @@ export function PeopleView({ token, search }: { token: string; search: string })
 
   const changeStatus = async (person: Person) => {
     const nextStatus = person.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    if (nextStatus === 'SUSPENDED' && !window.confirm(`Suspend ${person.name}'s account? They will lose access until an administrator reactivates it.`)) return;
     setBusyId(person.id);
     setError('');
     setNotice('');

@@ -61,8 +61,10 @@ export default function Page() {
   const [password, setPassword] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
 
   const load = async (authToken: string) => {
+    setDashboardLoading(true);
     try {
       const response = await adminFetch('/admin/dashboard', {}, authToken);
       if (!response.ok) {
@@ -76,6 +78,8 @@ export default function Page() {
       setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not connect to Helpi.');
+    } finally {
+      setDashboardLoading(false);
     }
   };
 
@@ -171,7 +175,7 @@ export default function Page() {
         <nav className="mobileTabs" aria-label="Admin sections">
           {tabs.map((item) => <button className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)} key={item.id}>{item.label}</button>)}
         </nav>
-        {tab === 'overview' ? <DashboardOverview d={d} title={titles[tab]} error={error} load={() => void load(token)} setTab={setTab} cards={cards} featureCards={featureCards} />
+        {tab === 'overview' ? <DashboardOverview d={d} title={titles[tab]} error={error} loading={dashboardLoading} load={() => void load(token)} setTab={setTab} cards={cards} featureCards={featureCards} />
           : tab === 'requests' ? <RequestsView token={token} search={search} />
             : tab === 'people' ? <PeopleView token={token} search={search} />
               : tab === 'organizations' ? <OrganizationsView token={token} search={search} />
