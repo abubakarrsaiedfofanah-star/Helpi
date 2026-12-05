@@ -18,7 +18,13 @@ The schema is PostgreSQL and its SQL is versioned under `prisma/migrations`. The
 
 ### Create the one administrator account
 
-Regular registration always creates a `MEMBER`. To create the first and only admin, generate a secret of at least 32 random bytes (`node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`) and set it as the API-only `ADMIN_BOOTSTRAP_SECRET` in the production environment. Apply database migrations with `npm run db:setup`, then open `https://helpi-eight.vercel.app/admin/setup` and submit a new email, password, country code, and the secret. This creates a new verified `ADMIN` account; it cannot promote an existing member. A database partial unique index and an atomic server check close setup when an admin already exists. Remove `ADMIN_BOOTSTRAP_SECRET` from the API environment after setup and redeploy, then sign in at `/admin` and enable MFA. Never put the setup secret in `NEXT_PUBLIC_*` settings or the Supabase client.
+Regular registration always creates a `MEMBER`. To create the first and only admin, generate a 20-byte Base32 TOTP seed with:
+
+```bash
+node -e "const b=require('node:crypto').randomBytes(20),a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=[...b].map(x=>x.toString(2).padStart(8,'0')).join(''),s='';for(let i=0;i<bits.length;i+=5)s+=a[parseInt(bits.slice(i,i+5).padEnd(5,'0'),2)];console.log(s)"
+```
+
+Add the result as API-only `ADMIN_BOOTSTRAP_TOTP_SECRET` in Vercel and add the same key to your authenticator app as a time-based, 6-digit Helpi code. Apply database migrations with `npm run db:setup`, then open `https://helpi-eight.vercel.app/admin/setup` and submit a new email, password, and current authenticator code. This creates a new verified `ADMIN` account with that authenticator enabled; it cannot promote an existing member. A database partial unique index and an atomic server check close setup when an admin already exists. Remove `ADMIN_BOOTSTRAP_TOTP_SECRET` from the API environment after setup and redeploy; the admin's encrypted MFA key remains on the account. Sign in at `/admin` with the same authenticator. Never put the TOTP seed in `NEXT_PUBLIC_*` settings or the Supabase client.
 
 If the database already contains an administrator, the setup route is closed. The migration refuses to run when the database already contains multiple admins so you can decide which single account should remain before applying it; it does not delete or demote accounts.
 
