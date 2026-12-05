@@ -1,4 +1,5 @@
 import { HelpiLogo } from './HelpiLogo';
+import { InstallAdminAppButton } from './InstallAdminAppButton';
 
 interface SidebarProps {
   open: boolean;
@@ -23,7 +24,9 @@ export function Sidebar({ open, tab, setTab, setOpen, tabs, onSignOut }: Sidebar
         {group.items.map((item) => <button className={tab === item.id ? 'side active' : 'side'} onClick={() => { setTab(item.id); setOpen(false); }} key={item.id} aria-current={tab === item.id ? 'page' : undefined}>
           <span className="sideIcon" aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
-      </div>)}</nav>
+      </div>)}
+        <InstallAdminAppButton />
+      </nav>
       <div className="sideBottom"><div className="securePill"><b>Protected workspace</b><small>Admin-only access · activity is recorded</small></div><button className="signout" onClick={onSignOut}>Sign out</button></div>
     </aside>
     <button className="scrim" onClick={() => setOpen(false)} aria-label="Close navigation" />

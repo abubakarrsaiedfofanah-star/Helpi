@@ -106,7 +106,7 @@ export default function Page() {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(`${api}/auth/login`, {
+      const response = await fetch(`${api}/auth/admin/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, ...(mfaCode ? { mfaCode } : {}) }),
@@ -149,7 +149,7 @@ export default function Page() {
           <p>Sign in to manage community accounts, requests, organizations, and safety reports.</p>
           <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="username" /></label>
           <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" /></label>
-          <label>Authenticator code <span className="muted">If enabled</span><input inputMode="numeric" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} maxLength={6} autoComplete="one-time-code" /></label>
+          <label>Admin authenticator code <span className="muted">Owner's private 2FA</span><input inputMode="numeric" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" minLength={6} maxLength={6} autoComplete="one-time-code" /></label>
           {error && <div className="alert" role="alert">{error}</div>}
           <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
