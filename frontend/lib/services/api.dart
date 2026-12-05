@@ -76,7 +76,7 @@ class Api{
   Future<List<dynamic>> mine()async=>await call('GET','/cases/mine') as List<dynamic>;
   Future<Map<String,dynamic>> createCase(Map<String,dynamic> data)=>_mapCall('POST','/cases',data);
   Future<List<dynamic>> threads()async=>await call('GET','/messages/threads') as List<dynamic>;
-  Future<Map<String,dynamic>> startCaseChat(String caseId,int offerAmountMinor)=>_mapCall('POST','/messages/threads',{'caseId':caseId,'offerAmountMinor':offerAmountMinor});
+  Future<Map<String,dynamic>> startCaseChat(String caseId,[int? offerAmountMinor])=>_mapCall('POST','/messages/threads',{'caseId':caseId,if(offerAmountMinor!=null)'offerAmountMinor':offerAmountMinor});
   Future<List<dynamic>> threadMessages(String id)async=>await call('GET','/messages/threads/$id') as List<dynamic>;
   Future<Map<String,dynamic>> sendMessage(String id,String body)=>_mapCall('POST','/messages/threads/$id',{'body':body});
   Future<List<dynamic>> notifications()async=>await call('GET','/notifications') as List<dynamic>;

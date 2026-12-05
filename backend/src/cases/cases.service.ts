@@ -25,7 +25,7 @@ export class CasesService {
     private readonly countryOps: CountryOperationsService,
   ) {}
 
-  async list(q?: string, category?: string, country?: string) {
+  async list(q?: string, category?: string, country?: string, excludeOwnerId?: string) {
     const query = q?.trim();
     const matchingCategory = query
       ? Object.values(CaseCategory).find(
@@ -35,6 +35,7 @@ export class CasesService {
     const requests = await this.prisma.helpCase.findMany({
       where: {
         status: 'PUBLISHED',
+        ...(excludeOwnerId ? { ownerId: { not: excludeOwnerId } } : {}),
         ...(category ? { category: category as any } : {}),
         ...(country ? { countryCode: country.toUpperCase() } : {}),
         ...(query

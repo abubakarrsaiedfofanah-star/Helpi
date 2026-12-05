@@ -149,16 +149,19 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       child: Card(
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
-                          onTap: () => Navigator.push(
-                            c,
-                            MaterialPageRoute(
-                              builder: (_) => ThreadScreen(
-                                id: thread['id'].toString(),
-                                title: title,
-                                peerName: peerName,
+                          onTap: () async {
+                            await Navigator.push(
+                              c,
+                              MaterialPageRoute(
+                                builder: (_) => ThreadScreen(
+                                  id: thread['id'].toString(),
+                                  title: title,
+                                  peerName: peerName,
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                            if (mounted) await load();
+                          },
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Row(children: [

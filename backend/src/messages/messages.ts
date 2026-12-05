@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   IsInt,
+  IsOptional,
   IsString,
   Max,
   MaxLength,
@@ -32,10 +33,11 @@ export class StartCaseChatDto {
   @MaxLength(100)
   caseId!: string;
 
+  @IsOptional()
   @IsInt()
   @Min(1)
   @Max(2_000_000_000)
-  offerAmountMinor!: number;
+  offerAmountMinor?: number;
 }
 
 @Controller('messages')
@@ -150,11 +152,15 @@ export class MessagesController {
       });
     }
 
-    const amount = (d.offerAmountMinor / 100).toFixed(2);
-    const message = `I would like to offer ${request.currency} ${amount}. Let's connect to discuss details.`;
-    await this.p.message.create({
-      data: { threadId: thread.id, senderId: userId, body: message },
-    });
+    const message = d.offerAmountMinor
+      ? `I would like to offer ${request.currency} ${(d.offerAmountMinor / 100).toFixed(2)}. Let's connect to discuss details.`
+      : `Hello, I saw your support request and would like to talk about how I can help.`;
+    const existingMessageCount = await this.p.message.count({ where: { threadId: thread.id } });
+    if (d.offerAmountMinor || existingMessageCount === 0) {
+      await this.p.message.create({
+        data: { threadId: thread.id, senderId: userId, body: message },
+      });
+    }
     await this.p.messageThread.update({
       where: { id: thread.id },
       data: { updatedAt: new Date() },

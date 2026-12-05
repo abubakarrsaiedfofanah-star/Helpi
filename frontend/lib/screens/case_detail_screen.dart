@@ -18,6 +18,39 @@ class CaseDetailScreen extends StatefulWidget {
 class _CaseDetailScreenState extends State<CaseDetailScreen> {
   bool contacting = false;
 
+  Future<void> _messageRequester() async {
+    if (contacting) return;
+    setState(() => contacting = true);
+    try {
+      final state = context.read<AppState>();
+      final thread = state.demoMode
+          ? {'id': 'demo-direct-${widget.item['id']}', 'title': 'Support request'}
+          : await state.api.startCaseChat(widget.item['id'].toString());
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ThreadScreen(
+            id: thread['id'].toString(),
+            title: thread['title']?.toString() ?? 'Support request',
+            peerName: _requesterName(widget.item),
+            initialMessage: state.demoMode
+                ? 'Hello, I would like to talk about how I can help.'
+                : null,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => contacting = false);
+    }
+  }
+
   Future<void> _offerAndContact() async {
     final amount = TextEditingController();
     final currency = (widget.item['currency'] ?? '').toString();
@@ -164,7 +197,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: contacting ? null : _offerAndContact,
+                onPressed: contacting ? null : _messageRequester,
                 icon: contacting
                     ? const SizedBox(
                         width: 18,
@@ -179,7 +212,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   child: Text(contacting
                       ? 'Opening chat…'
-                      : 'Offer an amount and contact'),
+                      : 'Message requester'),
                 ),
               ),
             ),
@@ -264,6 +297,15 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: contacting ? null : _offerAndContact,
+                    icon: const Icon(Icons.volunteer_activism_outlined),
+                    label: const Text('Offer a specific amount'),
                   ),
                 ),
                 const SizedBox(height: 14),
