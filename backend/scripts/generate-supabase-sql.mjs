@@ -113,7 +113,10 @@ COMMIT;
 `;
 
 const normalizedEmailIndex = `-- Enforce one account per email regardless of casing or surrounding whitespace.
-CREATE UNIQUE INDEX "User_email_normalized_key" ON "User" (LOWER(BTRIM("email")));`;
+CREATE UNIQUE INDEX "User_email_normalized_key" ON "User" (LOWER(BTRIM("email")));
+
+-- Enforce the single-administrator invariant for every API write path.
+CREATE UNIQUE INDEX "User_single_admin_key" ON "User" ("role") WHERE "role" = 'ADMIN';`;
 const generatedDdl = `${diff.stdout.trim()}\n\n${normalizedEmailIndex}`;
 const output = header + generatedDdl + '\n\n' + countrySeed + rls;
 mkdirSync(path.dirname(outputPath), { recursive: true });

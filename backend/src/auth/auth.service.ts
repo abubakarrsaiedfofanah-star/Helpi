@@ -1,10 +1,10 @@
 import { ConflictException, Injectable, UnauthorizedException, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
-import { createHmac, randomBytes } from 'crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma.service';
 import { hashToken, randomToken } from '../common'; import { seal, openSealed } from '../crypto';
-import { LoginDto, RegisterDto } from './dto';
+import { BootstrapAdminDto, LoginDto, RegisterDto } from './dto';
 import { AccountSecurityService } from '../security/account-security.service';
 
 function base32Decode(input:string){const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';for(const c of input.replace(/=+$/,'')){const v=alphabet.indexOf(c.toUpperCase());if(v<0)throw new Error('Invalid secret');bits+=v.toString(2).padStart(5,'0');}const out:number[]=[];for(let i=0;i+8<=bits.length;i+=8)out.push(parseInt(bits.slice(i,i+8),2));return Buffer.from(out);}
@@ -65,6 +65,31 @@ function isUniqueConstraintError(error:unknown){return typeof error==='object'&&
   }
   return {verificationRequired:true,verificationTokenForDevelopment:exposeDevToken?raw:undefined};
  }
+ async bootstrapAdmin(dto:BootstrapAdminDto,meta:any){
+  const configuredSecret=process.env.ADMIN_BOOTSTRAP_SECRET??'';
+  if(Buffer.byteLength(configuredSecret,'utf8')<32)throw new ServiceUnavailableException('One-time admin setup is not enabled. Configure the API setup secret first.');
+  const provided=Buffer.from(dto.setupSecret,'utf8');
+  const expected=Buffer.from(configuredSecret,'utf8');
+  if(provided.length!==expected.length||!timingSafeEqual(provided,expected))throw new UnauthorizedException('The admin setup secret is invalid.');
+  const email=dto.email.trim().toLowerCase();
+  const passwordHash=await argon2.hash(dto.password,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
+  try{
+   const user=await this.prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(742911085213503)`;
+    if(await tx.user.findFirst({where:{role:'ADMIN'},select:{id:true}}))throw new ConflictException('An administrator already exists. One-time setup is closed.');
+    if(await tx.user.findFirst({where:{email:{equals:email,mode:'insensitive'}},select:{id:true}}))throw new ConflictException('That email already has an account. Admin setup creates a new account and does not promote existing members.');
+    const created=await tx.user.create({data:{email,passwordHash,name:dto.name.trim(),countryCode:dto.countryCode.toUpperCase(),role:'ADMIN',status:'ACTIVE',emailVerifiedAt:new Date()}});
+    await tx.auditLog.create({data:{userId:created.id,action:'ADMIN_BOOTSTRAPPED',ipAddress:meta.ip,userAgent:meta.userAgent,metadata:{source:'one-time-owner-setup'}}});
+    return created;
+   });
+   return {ok:true,email:user.email,message:'The administrator account was created. Sign in at /admin.'};
+  }catch(error){
+   if(error instanceof ConflictException)throw error;
+   if(isUniqueConstraintError(error))throw new ConflictException('Admin setup is already complete or that email is already registered.');
+   throw error;
+  }
+ }
+
  async verifyEmail(raw:string){const now=new Date();const t=await this.prisma.emailVerificationToken.findUnique({where:{tokenHash:hashToken(raw)}});if(!t||t.usedAt||t.expiresAt<now)throw new BadRequestException('Verification link is invalid or expired.');const result=await this.prisma.$transaction(async tx=>{const claimed=await tx.emailVerificationToken.updateMany({where:{id:t.id,usedAt:null,expiresAt:{gt:now}},data:{usedAt:now}});if(claimed.count!==1)throw new BadRequestException('Verification link is invalid or expired.');return tx.user.update({where:{id:t.userId},data:{status:'ACTIVE',emailVerifiedAt:now}});});await this.audit(result.id,'EMAIL_VERIFIED',{});return {ok:true};}
  async login(dto:LoginDto,meta:any){const user=await this.prisma.user.findFirst({where:{email:{equals:dto.email.trim().toLowerCase(),mode:'insensitive'}}});if(!user)throw new UnauthorizedException('Invalid email or password.');if(user.lockedUntil&&user.lockedUntil>new Date())throw new UnauthorizedException('Account temporarily locked. Try again later.');if(user.status!=='ACTIVE')throw new UnauthorizedException('Please verify your email before signing in.');const ok=await argon2.verify(user.passwordHash,dto.password);if(!ok){const count=user.failedLoginCount+1;await this.prisma.user.update({where:{id:user.id},data:{failedLoginCount:count,lockedUntil:count>=5?new Date(Date.now()+15*60*1000):null}});await this.audit(user.id,'LOGIN_FAILED',meta);throw new UnauthorizedException('Invalid email or password.');}if(user.mfaEnabled){if(!dto.mfaCode||!user.mfaSecretEncrypted||!verifyTotp(openSealed(user.mfaSecretEncrypted),dto.mfaCode))throw new UnauthorizedException('MFA code required or invalid.');}await this.prisma.user.update({where:{id:user.id},data:{failedLoginCount:0,lockedUntil:null,lastLoginAt:new Date()}});await this.accountSecurity.inspectLogin(user.id,meta);await this.audit(user.id,'LOGIN_SUCCESS',meta);return this.issue(user,meta);}
  async refresh(raw:string,meta:any){const now=new Date();const s=await this.prisma.refreshSession.findUnique({where:{tokenHash:hashToken(raw)},include:{user:true}});if(!s||s.revokedAt||s.expiresAt<=now||s.user.status!=='ACTIVE')throw new UnauthorizedException('Refresh session expired.');const claimed=await this.prisma.refreshSession.updateMany({where:{id:s.id,revokedAt:null,expiresAt:{gt:now}},data:{revokedAt:now}});if(claimed.count!==1)throw new UnauthorizedException('Refresh session expired.');return this.issue(s.user,meta);}

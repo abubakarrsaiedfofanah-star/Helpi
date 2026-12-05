@@ -16,13 +16,19 @@ The schema is PostgreSQL and its SQL is versioned under `prisma/migrations`. The
 
 `db:setup` runs `prisma validate`, `prisma generate`, `prisma migrate deploy`, and the idempotent country-configuration seed. It does not reset or drop existing data. The checked-in migrations also enable row-level security with no public client policies; the NestJS API must connect with the private Supabase PostgreSQL owner role so it can access tables and apply authorization in the API. Do not put the database password or service credentials in either frontend.
 
+### Create the one administrator account
+
+Regular registration always creates a `MEMBER`. To create the first and only admin, generate a secret of at least 32 random bytes (`node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`) and set it as the API-only `ADMIN_BOOTSTRAP_SECRET` in the production environment. Apply database migrations with `npm run db:setup`, then open `https://helpi-eight.vercel.app/admin/setup` and submit a new email, password, country code, and the secret. This creates a new verified `ADMIN` account; it cannot promote an existing member. A database partial unique index and an atomic server check close setup when an admin already exists. Remove `ADMIN_BOOTSTRAP_SECRET` from the API environment after setup and redeploy, then sign in at `/admin` and enable MFA. Never put the setup secret in `NEXT_PUBLIC_*` settings or the Supabase client.
+
+If the database already contains an administrator, the setup route is closed. The migration refuses to run when the database already contains multiple admins so you can decide which single account should remain before applying it; it does not delete or demote accounts.
+
 ### Setup in the Supabase SQL Editor
 
 If you want to create a brand-new Supabase database by pasting SQL:
 
-1. In a fresh Supabase project, open **SQL Editor** and run [`supabase/parts/helpi_schema_part_1.sql`](supabase/parts/helpi_schema_part_1.sql), then `part_2.sql`, then `part_3.sql`, as three separate queries in that order. The smaller files avoid query truncation in the SQL Editor. The combined file [`supabase/helpi_complete_schema.sql`](supabase/helpi_complete_schema.sql) is for tools that execute SQL files directly. This setup creates the current Prisma schema, seeds country settings, and enables row-level security. It does not create a demo/admin account.
+1. In a fresh Supabase project, open **SQL Editor** and run [`supabase/parts/helpi_schema_part_1.sql`](supabase/parts/helpi_schema_part_1.sql), then `part_2.sql`, then `part_3.sql`, as three separate queries in that order. Then run [`supabase/single_admin_constraint.sql`](supabase/single_admin_constraint.sql) once. The smaller files avoid query truncation in the SQL Editor. The combined file [`supabase/helpi_complete_schema.sql`](supabase/helpi_complete_schema.sql) is for tools that execute SQL files directly. This setup creates the current Prisma schema, seeds country settings, and enables row-level security. It does not create a demo/admin account.
 2. Set `DIRECT_URL` to the Supabase Session Pooler URI (port `5432`). For Vercel Functions, set `DATABASE_URL` to the Transaction Pooler URI (port `6543`) with `pgbouncer=true`; for local development, `DATABASE_URL` can use the same session/direct URI.
-3. From `backend`, run `npm install`, then `npm run db:baseline:supabase`. This records the checked-in Prisma migration history for the schema you just created; it does not run or reset the SQL a second time.
+3. From `backend`, run `npm install`, then `npm run db:baseline:supabase`. This records the checked-in Prisma migration history for the schema you just created; it does not run or reset the SQL a second time. Run the single-admin SQL addendum before baselining so the one-admin migration is accurately represented in the database.
 4. Run `npm run db:status` and `npm run db:setup`. The setup command should report the migrations as applied, regenerate Prisma, and safely seed country configuration.
 
 Generate updated SQL exports after schema changes with `npm run db:export:supabase`. Use normal Prisma migrations for future changes. **Do not run the bootstrap over a database that already has Helpi tables or data.** For an existing project, set `DATABASE_URL` and run `npm run db:setup` instead.
