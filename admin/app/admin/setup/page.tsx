@@ -69,15 +69,15 @@ export default function AdminSetupPage() {
       <section className="loginCard" aria-labelledby="admin-setup-title">
         <p className="eyebrow">OWNER SETUP · ONE ADMIN ONLY</p>
         <h1 id="admin-setup-title">Set up the first admin</h1>
-        <p>This creates the one system administrator account. It cannot promote a member account. The owner's authenticator is separate from member MFA and is required at every admin sign-in.</p>
+        <p>Create the only admin account. This cannot promote a member.</p>
         {available === null ? (
           <div className="inlineStatus" role="status">
-            {availabilityError || 'Checking whether first-admin setup is available…'}
+            {availabilityError || 'Checking setup…'}
             {availabilityError && <button className="portalLink" type="button" onClick={() => void checkAvailability()}>Check again</button>}
           </div>
         ) : available === false || created ? (
           <div className="inlineStatus ok" role="status">
-            {created ? 'Administrator account created. Setup is now closed.' : 'First-admin setup is closed because an administrator already exists.'}
+            {created ? 'Admin created. Setup is now closed.' : 'Setup is closed. An admin already exists.'}
             <a className="portalLink" href="/admin">Go to admin sign-in</a>
           </div>
         ) : (
@@ -90,7 +90,7 @@ export default function AdminSetupPage() {
             <button className="primary" disabled={busy} aria-busy={busy}>{busy ? 'Setting up…' : 'Create the first admin'}</button>
           </form>
         )}
-        <p className="muted">Enter the current six-digit code from the system owner's private authenticator. To scan the seed safely, create its QR on your computer with <code>node scripts/create-admin-authenticator-qr.mjs</code> from the backend folder. Keep the seed and QR private.</p>
+        <p className="muted">QR stays private. In the <code>backend</code> folder run <code>node scripts/create-admin-authenticator-qr.mjs</code>, scan it, then enter the six-digit code.</p>
       </section>
     </main>
   );
