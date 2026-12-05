@@ -1,4 +1,5 @@
-export const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
+const configuredApi = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+export const api = configuredApi || (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:3000/api');
 
 export function saveAdminSession(accessToken: string, refreshToken: string) {
   sessionStorage.setItem('helpi_admin_token', accessToken);

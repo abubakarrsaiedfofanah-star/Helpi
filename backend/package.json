@@ -44,6 +44,7 @@
     "@types/express": "^5.0.3",
     "@types/node": "^22.15.0",
     "prisma": "^6.14.0",
+    "qrcode": "^1.5.4",
     "typescript": "^5.8.3"
   },
   "overrides": {
