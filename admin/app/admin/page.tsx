@@ -7,6 +7,7 @@ import { Header } from '../../components/Header';
 import { HelpiLogo } from '../../components/HelpiLogo';
 import { OrganizationsView } from '../../components/OrganizationsView';
 import { PeopleView } from '../../components/PeopleView';
+import { PasswordInput } from '../../components/PasswordInput';
 import { RequestsView } from '../../components/RequestsView';
 import { SafetyReportsView } from '../../components/SafetyReportsView';
 import { Sidebar } from '../../components/Sidebar';
@@ -148,7 +149,7 @@ export default function Page() {
           <h1>Welcome back</h1>
           <p>Sign in to manage community accounts, requests, organizations, and safety reports.</p>
           <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="username" /></label>
-          <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" /></label>
+          <label>Password<PasswordInput value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" /></label>
           <label>Admin authenticator code <span className="muted">Owner's private 2FA</span><input inputMode="numeric" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" minLength={6} maxLength={6} autoComplete="one-time-code" /></label>
           {error && <div className="alert" role="alert">{error}</div>}
           <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>

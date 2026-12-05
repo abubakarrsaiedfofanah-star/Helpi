@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../../../lib/api';
+import { PasswordInput } from '../../../components/PasswordInput';
 
 async function readApiResult(response: Response) {
   const body = await response.text();
@@ -84,7 +85,7 @@ export default function AdminSetupPage() {
           <form className="adminSetupForm" onSubmit={submit}>
             <label>Full name<input value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={80} required autoComplete="name" /></label>
             <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" /></label>
-            <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} maxLength={128} required autoComplete="new-password" /></label>
+            <label>Password<PasswordInput value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} maxLength={128} required autoComplete="new-password" /></label>
             <label>Authenticator code<input inputMode="numeric" value={authenticatorCode} onChange={(event) => setAuthenticatorCode(event.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" minLength={6} maxLength={6} required autoComplete="one-time-code" /></label>
             {error && <div className="alert" role="alert">{error}</div>}
             <button className="primary" disabled={busy} aria-busy={busy}>{busy ? 'Setting up…' : 'Create the first admin'}</button>
