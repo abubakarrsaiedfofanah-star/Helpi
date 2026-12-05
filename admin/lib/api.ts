@@ -1,5 +1,9 @@
 const configuredApi = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
-export const api = configuredApi || (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:3000/api');
+// Production uses the same-origin Vercel Services route. This avoids a stale
+// NEXT_PUBLIC_API_URL pointing at the website root instead of its /api path.
+export const api = process.env.NODE_ENV === 'production'
+  ? '/api'
+  : configuredApi || 'http://localhost:3000/api';
 
 export function saveAdminSession(accessToken: string, refreshToken: string) {
   sessionStorage.setItem('helpi_admin_token', accessToken);
