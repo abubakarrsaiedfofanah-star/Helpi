@@ -73,7 +73,7 @@ function isUniqueConstraintError(error:unknown){return typeof error==='object'&&
   const passwordHash=await argon2.hash(dto.password,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
   try{
    const user=await this.prisma.$transaction(async tx=>{
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(742911085213503)`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(742911085213503)::text`;
     if(await tx.user.findFirst({where:{role:'ADMIN'},select:{id:true}}))throw new ConflictException('An administrator already exists. One-time setup is closed.');
     if(await tx.user.findFirst({where:{email:{equals:email,mode:'insensitive'}},select:{id:true}}))throw new ConflictException('That email already has an account. Admin setup creates a new account and does not promote existing members.');
     const created=await tx.user.create({data:{email,passwordHash,name:dto.name.trim(),countryCode:'KE',role:'ADMIN',status:'ACTIVE',emailVerifiedAt:new Date(),mfaEnabled:true,mfaSecretEncrypted:seal(configuredTotpSecret)}});
