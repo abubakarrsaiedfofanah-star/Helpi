@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/case_categories.dart';
 import 'core/theme.dart';
+import 'core/money.dart';
 
 class HelpiPage extends StatelessWidget {
   final Widget child;
@@ -87,10 +88,11 @@ class CaseCard extends StatelessWidget {
   const CaseCard({super.key, required this.item, this.onTap});
   @override
   Widget build(BuildContext c) {
-    final requested = (item['goalMinor'] is num
-            ? (item['goalMinor'] as num).toDouble()
-            : double.tryParse(item['goalMinor']?.toString() ?? '') ?? 0) /
-        100;
+    final currency = (item['currency'] ?? '').toString();
+    final requestedMinor = item['goalMinor'] is num
+        ? item['goalMinor'] as num
+        : num.tryParse(item['goalMinor']?.toString() ?? '') ?? 0;
+    final requested = fromMinorUnits(requestedMinor, currency);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -111,7 +113,7 @@ class CaseCard extends StatelessWidget {
             const SizedBox(height: 10),
             const SizedBox(height: 4),
             Text(
-              '${item['currency'] ?? ''} ${requested.toStringAsFixed(0)} requested',
+              '$currency ${requested.toStringAsFixed(currencyMinorDigits(currency))} requested',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 10),

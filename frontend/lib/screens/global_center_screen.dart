@@ -19,7 +19,6 @@ class _GlobalCenterScreenState extends State<GlobalCenterScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    final l = AppLocalizations(appState.locale);
     final selectedLanguage =
         AppLocalizations.supportedLanguages[appState.locale] ?? 'English';
     final items = [
@@ -177,7 +176,7 @@ class _GlobalCenterScreenState extends State<GlobalCenterScreen> {
                                 await sheetContext
                                     .read<AppState>()
                                     .setLocale(language.key);
-                                if (mounted) Navigator.pop(sheetContext);
+                                if (sheetContext.mounted) Navigator.pop(sheetContext);
                               },
                             )),
                   ]),

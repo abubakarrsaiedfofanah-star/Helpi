@@ -51,6 +51,8 @@ For local development, copy `.env.example` to `.env`, keep its local `DATABASE_U
 
 The NestJS entry point loads `.env` automatically. Development CORS allows loopback origins on any port; production must use explicit `CORS_ORIGINS` values. Set unique secrets before production and keep `EXPOSE_DEV_TOKENS=false`.
 
+For live currency conversion, set `FX_PROVIDER_URL` to an FX API endpoint that accepts `base` and `symbols` query parameters and returns a `rates` object (for example, `{ "rates": { "USD": 1.08 } }`). Without it, Helpi still lets members select currencies for requests, but the converter reports that live rates are unavailable instead of showing fixed example rates.
+
 For production sign-ups, configure either a custom `EMAIL_WEBHOOK_URL` plus `EMAIL_WEBHOOK_SECRET`, or `RESEND_API_KEY` and `EMAIL_VERIFICATION_BASE_URL`. The Resend integration sends the verification message through Resend's email API. Set `EMAIL_FROM` to a sender on a verified domain when you own one; without a domain, the default `Helpi <onboarding@resend.dev>` is for Resend's limited testing and is not suitable for general public sign-ups. Resend may restrict testing to the account owner address. The verification link opens the `/community/` Flutter web app and expires after 30 minutes.
 
 For a temporary pilot without email delivery, set `EMAIL_VERIFICATION_REQUIRED=false` in the backend environment. New accounts will be activated and signed in immediately, without proving ownership of the supplied email address. Use this only while verification email is unavailable; restore `true` (or remove the variable) after configuring a sender. Local development may set `EXPOSE_DEV_TOKENS=true` to verify accounts without email delivery; never do this in production.
@@ -74,6 +76,10 @@ The API uses `/api` as its global prefix and publishes an OpenAPI document at `/
 - `POST /api/reports` for community conduct and safeguarding reports.
 - `GET /api/country-operations/public/:code` for public language and currency settings.
 - Admin-only routes under `/api/admin` for community counts, published requests, accounts, organizations, open safety reports and audit activity.
+
+### Chat media and calls
+
+Chat supports image and video attachments (videos up to 100 MB by default) using the private S3-compatible bucket settings above. Apply the `202612060001_chat_attachments` Prisma migration before deploying the API. Calls use authenticated Socket.IO signaling and WebRTC; the mobile client includes a public STUN server for basic peer-to-peer connections. For dependable calls across carrier networks, firewalls, and restrictive NAT, configure a TURN relay and provide short-lived TURN credentials to the client. Do not bake permanent TURN credentials into the Android app. Camera and microphone permissions are requested when the user starts a call.
 
 ## Admin API
 

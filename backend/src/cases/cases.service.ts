@@ -51,9 +51,11 @@ export class CasesService {
         ...publicCaseFields,
         owner: {
           select: {
+            id: true,
             publicIdentityMode: true,
             publicAlias: true,
             name: true,
+            profilePhoto: { select: { updatedAt: true } },
           },
         },
       },
@@ -105,9 +107,11 @@ export class CasesService {
         ...publicCaseFields,
         owner: {
           select: {
+            id: true,
             publicIdentityMode: true,
             publicAlias: true,
             name: true,
+            profilePhoto: { select: { updatedAt: true } },
           },
         },
       },
@@ -120,15 +124,15 @@ export class CasesService {
 
   private withPublicIdentity<T extends {
     publicIdentityMode: string | null;
-    owner: { publicIdentityMode: string; publicAlias: string | null; name: string };
+    owner: { id: string; publicIdentityMode: string; publicAlias: string | null; name: string; profilePhoto: { updatedAt: Date } | null };
   }>(request: T) {
     const { owner, ...publicRequest } = request;
     const identityMode = request.publicIdentityMode ?? owner.publicIdentityMode;
     const publicOwner = identityMode === 'ANONYMOUS'
       ? { publicIdentityMode: 'ANONYMOUS' }
       : identityMode === 'ALIAS'
-        ? { publicIdentityMode: 'ALIAS', publicAlias: owner.publicAlias }
-        : { publicIdentityMode: 'REAL_NAME', name: owner.name };
+        ? { publicIdentityMode: 'ALIAS', publicAlias: owner.publicAlias, ...(owner.profilePhoto ? { profilePhotoUserId: owner.id, profilePhotoUpdatedAt: owner.profilePhoto.updatedAt } : {}) }
+        : { publicIdentityMode: 'REAL_NAME', name: owner.name, ...(owner.profilePhoto ? { profilePhotoUserId: owner.id, profilePhotoUpdatedAt: owner.profilePhoto.updatedAt } : {}) };
     return { ...publicRequest, owner: publicOwner };
   }
 

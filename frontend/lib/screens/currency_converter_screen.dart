@@ -1,8 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import '../core/money.dart';
 
 class CurrencyConverterScreen extends StatefulWidget {
   const CurrencyConverterScreen({super.key});
@@ -19,67 +22,74 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
   double? _liveRate;
   String _source = 'local';
   bool _loading = false;
-
-  final Map<String, double> _ratesToUSD = {
-    'USD': 1.0,
-    'KES': 129.5,
-    'EUR': 0.92,
-    'GBP': 0.78,
-    'TZS': 2590.0,
-    'UGX': 3720.0,
-  };
+  List<String> _currencies = const ['KES','USD'];
+  String? _conversionError;
+  Timer? _debounce;
+  int _requestNumber = 0;
 
   @override
   void initState() {
     super.initState();
+    _loadCurrencies();
     _fetchConversion();
+  }
+
+  Future<void> _loadCurrencies() async {
+    try {
+      final countries=jsonDecode(await rootBundle.loadString('lib/data/countries.json')) as List;
+      final codes=countries.whereType<Map>().map((item)=>item['currency']?.toString().toUpperCase() ?? '').where((code)=>RegExp(r'^[A-Z]{3}$').hasMatch(code)).toSet().toList()..sort();
+      if(!mounted||codes.isEmpty)return;
+      final state=context.read<AppState>();
+      final homeCountry=countries.whereType<Map>().cast<Map>().firstWhere((item)=>item['code']==state.user?['countryCode'],orElse:()=>{});
+      final home=homeCountry['currency']?.toString().toUpperCase() ?? '';
+      setState(() { _currencies=codes; if(codes.contains(home))_fromCurrency=home; if(!codes.contains(_toCurrency))_toCurrency=codes.first; });
+      _fetchConversion();
+    } catch (_) { }
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _amountController.dispose();
     super.dispose();
   }
 
   Future<void> _fetchConversion() async {
     final amount = double.tryParse(_amountController.text) ?? 0.0;
-    if (amount <= 0) return;
-    setState(() => _loading = true);
+    final request=++_requestNumber;
+    if (amount <= 0) { if(mounted)setState(() { _loading=false; _conversionError='Enter an amount greater than zero.'; _liveConverted=null; _liveRate=null; }); return; }
+    setState(() { _loading = true; _conversionError=null; });
     try {
       final api = context.read<AppState>().api;
       final res = await api.convertCurrency(amount, _fromCurrency, _toCurrency);
-      if (mounted) {
+      if (mounted && request==_requestNumber) {
         setState(() {
           _liveConverted = (res['converted'] as num?)?.toDouble();
           _liveRate = (res['rate'] as num?)?.toDouble();
-          _source = res['source']?.toString() ?? 'live';
+          _source = res['source']?.toString() ?? 'Live FX provider';
+          _conversionError=null;
           _loading = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && request==_requestNumber) {
         setState(() {
           _liveConverted = null;
           _liveRate = null;
-          _source = 'local rate fallback';
+          _source = 'Unavailable';
+          _conversionError='Live exchange rates are unavailable right now. Check your connection and try again.';
           _loading = false;
         });
       }
     }
   }
 
-  double _localConvert() {
-    final amount = double.tryParse(_amountController.text) ?? 0.0;
-    final rateFrom = _ratesToUSD[_fromCurrency] ?? 1.0;
-    final rateTo = _ratesToUSD[_toCurrency] ?? 1.0;
-    final amountInUSD = amount / rateFrom;
-    return amountInUSD * rateTo;
-  }
+  void _queueConversion(){_debounce?.cancel();_debounce=Timer(const Duration(milliseconds:350),_fetchConversion);}
 
   @override
   Widget build(BuildContext context) {
-    final result = _liveConverted ?? _localConvert();
-    final rate = _liveRate ?? (_ratesToUSD[_toCurrency]! / _ratesToUSD[_fromCurrency]!);
+    final result = _liveConverted;
+    final rate = _liveRate;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Currency Converter & FX')),
@@ -108,7 +118,7 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) {
               setState(() {});
-              _fetchConversion();
+              _queueConversion();
             },
             decoration: InputDecoration(
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -125,9 +135,9 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
                     const Text('From', style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: _fromCurrency,
+                      initialValue: _currencies.contains(_fromCurrency)?_fromCurrency:null,
                       decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-                      items: _ratesToUSD.keys.map((k) => DropdownMenuItem(value: k, child: Text(k))).toList(),
+                      items: _currencies.map((k) => DropdownMenuItem(value: k, child: Text(k))).toList(),
                       onChanged: (v) {
                         if (v != null) {
                           setState(() => _fromCurrency = v);
@@ -160,9 +170,9 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
                     const Text('To', style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: _toCurrency,
+                      initialValue: _currencies.contains(_toCurrency)?_toCurrency:null,
                       decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-                      items: _ratesToUSD.keys.map((k) => DropdownMenuItem(value: k, child: Text(k))).toList(),
+                      items: _currencies.map((k) => DropdownMenuItem(value: k, child: Text(k))).toList(),
                       onChanged: (v) {
                         if (v != null) {
                           setState(() => _toCurrency = v);
@@ -190,15 +200,17 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
                 const SizedBox(height: 10),
                 if (_loading)
                   const CircularProgressIndicator()
-                else
+                else if (result != null)
                   Text(
-                    '${result.toStringAsFixed(2)} $_toCurrency',
+                    '${result.toStringAsFixed(currencyMinorDigits(_toCurrency))} $_toCurrency',
                     style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: orange),
-                  ),
+                  )
+                else
+                  Text(_conversionError ?? 'Choose currencies and enter an amount.',textAlign:TextAlign.center,style:const TextStyle(color:Colors.black54)),
                 const SizedBox(height: 8),
-                Text('1 $_fromCurrency = ${rate.toStringAsFixed(4)} $_toCurrency', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                if(rate!=null) Text('1 $_fromCurrency = ${rate.toStringAsFixed(6)} $_toCurrency', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 const SizedBox(height: 4),
-                Text('Rate Source: $_source', style: const TextStyle(fontSize: 10, color: Colors.black45)),
+                Text('Rate source: $_source', style: const TextStyle(fontSize: 10, color: Colors.black45)),
               ],
             ),
           ),

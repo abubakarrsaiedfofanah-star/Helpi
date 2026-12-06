@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../core/case_categories.dart';
 import '../../core/offline_manager.dart';
 import '../../core/theme.dart';
+import '../../core/money.dart';
 
 class OfflineCaseCreateScreen extends StatefulWidget {
   const OfflineCaseCreateScreen({super.key});
@@ -39,7 +40,7 @@ class _OfflineCaseCreateScreenState extends State<OfflineCaseCreateScreen> {
     try {
       await OfflineManager.enqueueOfflineAction('/cases', 'POST', {
         'category': category!,
-        'goalMinor': (goal * 100).round(),
+        'goalMinor': toMinorUnits(goal, currency),
         'currency': currency,
         'countryCode': 'KE',
         'city': cityCtrl.text.trim().isNotEmpty ? cityCtrl.text.trim() : 'Nairobi',
@@ -113,7 +114,7 @@ class _OfflineCaseCreateScreenState extends State<OfflineCaseCreateScreen> {
                     const Text('Currency', style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
-                      value: currency,
+                      initialValue: currency,
                       decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
                       items: const [
                         DropdownMenuItem(value: 'KES', child: Text('KES')),

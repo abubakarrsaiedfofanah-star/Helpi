@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { AuditTrailView } from '../../components/AuditTrailView';
 import { DashboardOverview } from '../../components/DashboardOverview';
 import { Header } from '../../components/Header';
@@ -63,9 +63,10 @@ export default function Page() {
   const [mfaCode, setMfaCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  const load = async (authToken: string) => {
-    setDashboardLoading(true);
+  const load = useCallback(async (authToken: string, quiet = false) => {
+    if (!quiet) setDashboardLoading(true);
     try {
       const response = await adminFetch('/admin/dashboard', {}, authToken);
       if (!response.ok) {
@@ -76,13 +77,14 @@ export default function Page() {
         throw new Error(response.status === 403 ? 'Administrator access is required.' : 'Could not load the admin dashboard.');
       }
       setD(await response.json());
+      setLastUpdated(new Date());
       setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not connect to Helpi.');
     } finally {
-      setDashboardLoading(false);
+      if (!quiet) setDashboardLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     const saved = sessionStorage.getItem('helpi_admin_token') || '';
@@ -90,7 +92,7 @@ export default function Page() {
       setToken(saved);
       void load(saved);
     }
-  }, []);
+  }, [load]);
 
   useEffect(() => {
     const expire = () => {
@@ -101,6 +103,14 @@ export default function Page() {
     window.addEventListener('helpi-admin-session-expired', expire);
     return () => window.removeEventListener('helpi-admin-session-expired', expire);
   }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    const refresh = () => { if (document.visibilityState === 'visible') void load(token, true); };
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, [token, load]);
 
   const signIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -152,7 +162,7 @@ export default function Page() {
           <label>Password<PasswordInput value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" /></label>
           <label>Admin authenticator code <span className="muted">Owner's private 2FA</span><input inputMode="numeric" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" minLength={6} maxLength={6} autoComplete="one-time-code" /></label>
           {error && <div className="alert" role="alert">{error}</div>}
-          <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <button className="primary" disabled={busy} aria-busy={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
       </main>
     );
@@ -172,6 +182,11 @@ export default function Page() {
       <Sidebar open={open} tab={tab} setTab={setTab} setOpen={setOpen} tabs={tabs} onSignOut={signOut} />
       <section className="content">
         <Header setOpen={setOpen} search={search} setSearch={setSearch} setTab={setTab} />
+        <div className="adminSync" role="status" aria-live="polite">
+          <span className={error ? 'syncDot offline' : 'syncDot'} />
+          {error ? 'Connection issue' : `Connected${lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`}
+          <button onClick={() => void load(token)} disabled={dashboardLoading} aria-label="Refresh admin data">Refresh</button>
+        </div>
         <label className="mobileSearch"><span>Search workspace</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Requests, people, organizations…" /></label>
         <nav className="mobileTabs" aria-label="Admin sections">
           {tabs.map((item) => <button className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)} key={item.id}>{item.label}</button>)}

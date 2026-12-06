@@ -14,6 +14,8 @@ class Api{
     return 'http://localhost:3000/api';
   }
   String? token;
+  String profilePhotoUrl(String userId, {String? version}) =>
+      '$base/users/${Uri.encodeComponent(userId)}/profile-photo${version == null ? '' : '?v=${Uri.encodeQueryComponent(version)}'}';
   Future<bool> Function()? onUnauthorized;
   Future<bool>? _refreshInFlight;
   Map<String,String> get headers {
@@ -69,7 +71,7 @@ class Api{
   String _message(http.Response r){try{final j=jsonDecode(r.body);final m=j['message'];if(m is List)return m.join(', ');return m?.toString()??'Request failed (${r.statusCode})';}catch(_){return 'Request failed (${r.statusCode})';}}
   Future<Map<String,dynamic>> refresh(String refreshToken)=>_mapCall('POST','/auth/refresh',{'refreshToken':refreshToken});
   Future<Map<String,dynamic>> login(String e,String p,{String? mfa})=>_mapCall('POST','/auth/login',{'email':e,'password':p,if(mfa!=null)'mfaCode':mfa});
-  Future<Map<String,dynamic>> register(String n,String e,String p,String c,{bool anonymousPublic=false,String? publicAlias,String? supportGroup})=>_mapCall('POST','/auth/register',{'name':n,'email':e,'password':p,'countryCode':c,'anonymousPublic':anonymousPublic,if(supportGroup!=null)'supportGroup':supportGroup,if(publicAlias!=null&&publicAlias.trim().isNotEmpty)'publicAlias':publicAlias.trim()});
+  Future<Map<String,dynamic>> register(String n,String e,String p,String c,{bool anonymousPublic=false,String? publicAlias,String? supportGroup,String? profilePhotoBase64,String? profilePhotoMimeType})=>_mapCall('POST','/auth/register',{'name':n,'email':e,'password':p,'countryCode':c,'anonymousPublic':anonymousPublic,if(supportGroup!=null)'supportGroup':supportGroup,if(publicAlias!=null&&publicAlias.trim().isNotEmpty)'publicAlias':publicAlias.trim(),if(profilePhotoBase64!=null)'profilePhotoBase64':profilePhotoBase64,if(profilePhotoMimeType!=null)'profilePhotoMimeType':profilePhotoMimeType});
   Future<Map<String,dynamic>> me()=>_mapCall('GET','/auth/me');
   Future<void> logout(String t)async{await call('POST','/auth/logout',{'refreshToken':t});}
   Future<List<dynamic>> cases({String q='',String? category,String? country})async{final params=<String,String>{if(q.isNotEmpty)'q':q,if(category!=null)'category':category,if(country!=null)'country':country};final qs=params.isEmpty?'':'?${Uri(queryParameters:params).query}';return await call('GET','/cases$qs') as List<dynamic>;}
@@ -79,11 +81,14 @@ class Api{
   Future<Map<String,dynamic>> startCaseChat(String caseId,[int? offerAmountMinor])=>_mapCall('POST','/messages/threads',{'caseId':caseId,if(offerAmountMinor!=null)'offerAmountMinor':offerAmountMinor});
   Future<List<dynamic>> threadMessages(String id)async=>await call('GET','/messages/threads/$id') as List<dynamic>;
   Future<Map<String,dynamic>> sendMessage(String id,String body)=>_mapCall('POST','/messages/threads/$id',{'body':body});
+  Future<Map<String,dynamic>> chatUploadUrl(String id,String mimeType,int sizeBytes)=>_mapCall('POST','/messages/threads/$id/attachments/upload-url',{'mimeType':mimeType,'sizeBytes':sizeBytes});
+  Future<Map<String,dynamic>> sendChatAttachment(String id,{required String key,required String name,required String mimeType,String? caption})=>_mapCall('POST','/messages/threads/$id/attachments',{'key':key,'name':name,'mimeType':mimeType,if(caption!=null&&caption.trim().isNotEmpty)'caption':caption.trim()});
   Future<List<dynamic>> notifications()async=>await call('GET','/notifications') as List<dynamic>;
   Future<Map<String,dynamic>> countryOperations(String countryCode)=>_mapCall('GET','/country-operations/public/$countryCode');
   Future<List<dynamic>> securityEvents()async=>await call('GET','/security/events') as List<dynamic>;
   Future<List<dynamic>> sessions()async=>await call('GET','/users/sessions') as List<dynamic>;
   Future<Map<String,dynamic>> profile()=>_mapCall('GET','/users/profile');
+  Future<Map<String,dynamic>> updateProfile(Map<String,dynamic> data)=>_mapCall('PATCH','/users/profile',data);
   Future<Map<String,dynamic>> setupMfa()=>_mapCall('POST','/auth/mfa/setup');
   Future<Map<String,dynamic>> enableMfa(String code)=>_mapCall('POST','/auth/mfa/enable',{'code':code});
   Future<Map<String,dynamic>> disableMfa(String code)=>_mapCall('POST','/auth/mfa/disable',{'code':code});

@@ -163,6 +163,15 @@ model User {
   countryConfigurations   CountryConfiguration[]   @relation("CountryConfigurationUpdatedBy")
   securityEvents          SecurityEvent[]
   payoutDestinations      PayoutDestination[]
+  profilePhoto            UserProfilePhoto?
+}
+
+model UserProfilePhoto {
+  userId    String   @id
+  imageData Bytes
+  mimeType  String
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Referral {
@@ -287,11 +296,14 @@ model MessageThread {
 }
 
 model Message {
-  id        String        @id @default(cuid())
-  threadId  String
-  senderId  String
-  body      String
-  createdAt DateTime      @default(now())
+  id                String        @id @default(cuid())
+  threadId          String
+  senderId          String
+  body              String
+  attachmentKey     String?
+  attachmentName    String?
+  attachmentMimeType String?
+  createdAt         DateTime      @default(now())
   thread    MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   sender    User          @relation("SentMessages", fields: [senderId], references: [id], onDelete: Restrict)
 

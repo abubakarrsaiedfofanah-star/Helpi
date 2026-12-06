@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../core/theme.dart';
 
 class EmergencyScreen extends StatelessWidget {
   const EmergencyScreen({super.key});
@@ -72,7 +71,7 @@ class EmergencyScreen extends StatelessWidget {
                         context: c,
                         builder: (_) => AlertDialog(
                           title: Text('Emergency: ${e['title']}'),
-                          content: Text('Connecting you with local emergency support.'),
+                          content: const Text('Connecting you with local emergency support.'),
                           actions: [
                             TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
                             FilledButton(

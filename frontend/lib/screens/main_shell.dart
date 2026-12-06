@@ -19,12 +19,26 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int selectedIndex = helpiDemoMode ? 1 : 0;
 
-  final pages = const [
-    HomeScreen(),
-    ExploreScreen(),
-    MessagesScreen(),
-    ProfileScreen(),
-  ];
+  // Keep visited tabs alive so switching back does not throw away scroll
+  // position or repeat each screen's initial network load. Create tabs lazily
+  // so the first frame only builds the screen the user actually opens.
+  final Map<int, Widget> _visitedPages = {};
+
+  Widget _pageFor(int index) => _visitedPages.putIfAbsent(index, () => switch (index) {
+        0 => const HomeScreen(),
+        1 => const ExploreScreen(),
+        2 => const MessagesScreen(),
+        _ => const ProfileScreen(),
+      });
+
+  Widget _tabStack() => IndexedStack(
+        index: selectedIndex,
+        children: List.generate(
+          icons.length,
+          (index) => _visitedPages[index] ??
+              (index == selectedIndex ? _pageFor(index) : const SizedBox.shrink()),
+        ),
+      );
 
   final icons = const [
     Icons.home_outlined,
@@ -59,7 +73,7 @@ class _MainShellState extends State<MainShell> {
 
         if (!useRail) {
           return Scaffold(
-            body: SafeArea(child: pages[selectedIndex]),
+            body: SafeArea(child: _tabStack()),
             bottomNavigationBar: NavigationBar(
               selectedIndex: selectedIndex,
               onDestinationSelected: _selectPage,
@@ -113,7 +127,7 @@ class _MainShellState extends State<MainShell> {
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1240),
-                      child: pages[selectedIndex],
+                      child: _tabStack(),
                     ),
                   ),
                 ),
@@ -164,7 +178,7 @@ class _MainShellState extends State<MainShell> {
                 const SizedBox(height: 16),
                 Text(
                   l.get('nav_brand_subtitle'),
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
                     height: 1.4,

@@ -32,8 +32,8 @@ class _UserActivityScreenState extends State<UserActivityScreen> {
       ]);
       if (mounted) {
         setState(() {
-          events = res[0] as List<dynamic>;
-          sessions = res[1] as List<dynamic>;
+          events = res[0];
+          sessions = res[1];
         });
       }
     } catch (cause) {

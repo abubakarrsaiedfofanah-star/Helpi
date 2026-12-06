@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_state.dart';
-import '../core/case_categories.dart';
 import '../core/localization.dart';
+import '../core/money.dart';
 import '../core/theme.dart';
 
 class MyHelpScreen extends StatefulWidget {
@@ -52,7 +52,7 @@ class _MyHelpScreenState extends State<MyHelpScreen> {
                   title:
                       Text(l.category((x['category'] ?? 'OTHER').toString())),
                   subtitle: Text(
-                      '${x['currency'] ?? ''} ${((x['goalMinor'] ?? 0) / 100).toStringAsFixed(0)} requested · ${(x['status'] ?? '').toString().replaceAll('_', ' ').toLowerCase()}'),
+                      '${x['currency'] ?? ''} ${fromMinorUnits((x['goalMinor'] ?? 0) as num, (x['currency'] ?? '').toString()).toStringAsFixed(currencyMinorDigits((x['currency'] ?? '').toString()))} requested · ${(x['status'] ?? '').toString().replaceAll('_', ' ').toLowerCase()}'),
                   trailing: const Icon(Icons.chevron_right),
                 ),
               )),

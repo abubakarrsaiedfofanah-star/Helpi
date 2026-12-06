@@ -39,6 +39,8 @@ import { SecurityService } from './security/security.service';
 import { PushController } from './push/push.controller';
 import { PushService } from './push/push.service';
 import { UsersController } from './users/users.controller';
+import { StorageController } from './storage/storage.controller';
+import { StorageService } from './storage/storage.service';
 
 @Module({
   imports: [
@@ -67,6 +69,7 @@ import { UsersController } from './users/users.controller';
     NetworkController,
     GlobalController,
     CountryOperationsController,
+    StorageController,
   ],
   providers: [
     PrismaService,
@@ -82,6 +85,7 @@ import { UsersController } from './users/users.controller';
     SafeguardingService,
     CountryOperationsService,
     AdminService,
+    StorageService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

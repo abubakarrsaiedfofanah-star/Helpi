@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { adminFetch } from '../lib/api';
+import { amountFromMinorUnits, currencyMinorDigits } from '../lib/money';
 
 const groups: Record<string, string> = {
   ORPHAN: 'Orphan', WIDOW: 'Widow', WAR_SURVIVOR: 'War survivor',
@@ -94,7 +95,7 @@ export function RequestsView({ token, search }: { token: string; search: string 
           <article className="requestCard" key={request.id}>
             <div className="requestCardTop"><span className="groupTag">{groups[request.category] || request.category}</span><span>{request.countryCode}{request.city ? ` · ${request.city}` : ''}</span></div>
             <h2>{request.requesterName}</h2>
-            <p className="requestedAmount">{new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(request.goalMinor / 100)} {request.currency} <span>requested</span></p>
+            <p className="requestedAmount">{new Intl.NumberFormat(undefined, { minimumFractionDigits: currencyMinorDigits(request.currency), maximumFractionDigits: currencyMinorDigits(request.currency) }).format(amountFromMinorUnits(request.goalMinor, request.currency))} {request.currency} <span>requested</span></p>
             <small>Posted {new Date(request.createdAt).toLocaleDateString()}</small>
             <div className="reportActions"><span className={`statusBadge ${request.status.toLowerCase()}`}>{request.status === 'PAUSED' ? 'Paused · hidden from browse' : 'Published'}</span><button className={request.status === 'PUBLISHED' ? 'ghost smallAction' : 'primary smallAction'} disabled={busyId === request.id} onClick={() => void updateStatus(request)}>{busyId === request.id ? 'Saving…' : request.status === 'PUBLISHED' ? 'Pause request' : 'Restore request'}</button></div>
           </article>

@@ -6,6 +6,7 @@ import 'core/localization.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'screens/main_shell.dart';
+import 'screens/welcome_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,7 +65,11 @@ class HelpiApp extends StatelessWidget {
               GlobalCupertinoLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
             ],
-            home: s.authenticated ? const MainShell() : const AuthScreen(),
+            home: s.authenticated
+                ? s.welcomePending
+                    ? const WelcomeScreen()
+                    : const MainShell()
+                : const AuthScreen(),
           );
         },
       );

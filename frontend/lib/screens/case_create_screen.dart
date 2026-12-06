@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../core/app_state.dart';
 import '../core/case_categories.dart';
 import '../core/localization.dart';
+import '../core/money.dart';
 import '../core/theme.dart';
 
 class CaseCreateScreen extends StatefulWidget {
@@ -24,6 +25,7 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
   final currencyInput = TextEditingController(text: 'KES');
   String? category;
   String country = 'KE';
+  List<String> currencies = const [];
   bool busy = false;
   bool anonymous = false;
   late bool postingForSomeoneElse;
@@ -50,6 +52,15 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
 
   Future<void> _loadCurrency() async {
     try {
+      final config = await context.read<AppState>().api.countryOperations(country);
+      final configured = config['currencies'];
+      if (configured is List) {
+        final choices = configured.whereType<String>().map((x)=>x.toUpperCase()).where((x)=>RegExp(r'^[A-Z]{3}$').hasMatch(x)).toSet().toList();
+        if (mounted) setState(() { currencies=choices; currencyInput.text=choices.isEmpty?'':choices.first; });
+        return;
+      }
+    } catch (_) { }
+    try {
       final countries = jsonDecode(
         await rootBundle.loadString('lib/data/countries.json'),
       ) as List<dynamic>;
@@ -58,11 +69,11 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
             orElse: () => <String, dynamic>{},
           );
       if (mounted && entry['currency'] != null) {
-        setState(() => currencyInput.text = entry['currency'].toString());
+        setState(() { currencyInput.text = entry['currency'].toString(); currencies=[currencyInput.text]; });
       }
     } catch (_) {
       if (mounted && country == 'KE') {
-        setState(() => currencyInput.text = 'KES');
+        setState(() { currencyInput.text = 'KES'; currencies=['KES']; });
       }
     }
   }
@@ -105,7 +116,7 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
     try {
       await context.read<AppState>().api.createCase({
         'category': category!,
-        'goalMinor': (amount * 100).round(),
+        'goalMinor': toMinorUnits(amount, currencyInput.text),
         'currency': currencyInput.text.trim().toUpperCase(),
         'countryCode': country,
         // When posting for another person, the publisher is the contact point
@@ -241,9 +252,17 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(postingForSomeoneElse
-                      ? l.get('currency_local')
-                      : 'Your request uses your country’s local currency.'),
+                      ? 'Choose a currency supported in this country.'
+                      : 'Choose a currency supported in your country.'),
                 ),
+                if (currencies.length > 1)
+                  DropdownButtonFormField<String>(
+                    initialValue: currencies.contains(currencyInput.text) ? currencyInput.text : currencies.first,
+                    isExpanded:true,
+                    items:currencies.map((code)=>DropdownMenuItem(value:code,child:Text(code))).toList(),
+                    onChanged:busy?null:(value){if(value!=null)setState(()=>currencyInput.text=value);},
+                    decoration:const InputDecoration(labelText:'Request currency',prefixIcon:Icon(Icons.currency_exchange)),
+                  ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: category,
@@ -278,10 +297,7 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
                   enabled: !busy,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d*\.?\d{0,2}')),
-                  ],
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp('^\\d*\\.?\\d{0,${currencyMinorDigits(currencyInput.text)}}'))],
                   decoration: InputDecoration(
                     labelText: l.get(postingForSomeoneElse
                         ? 'amount_they_seek'
@@ -299,7 +315,7 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
                       postingForSomeoneElse
                           ? 'Keep their identity private'
                           : 'Show me anonymously',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     subtitle: Text(postingForSomeoneElse
                         ? 'Helpers see the optional display name below, not their account details.'
@@ -321,7 +337,7 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
                       hintText: postingForSomeoneElse
                           ? 'e.g. Someone in my community'
                           : null,
-                      prefixIcon: Icon(Icons.visibility_off_outlined),
+                      prefixIcon: const Icon(Icons.visibility_off_outlined),
                     ),
                   ),
                 const SizedBox(height: 24),

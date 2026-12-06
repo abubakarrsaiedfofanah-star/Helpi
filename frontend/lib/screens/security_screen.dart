@@ -87,7 +87,9 @@ class _SecurityScreenState extends State<SecurityScreen> {
               Align(alignment: Alignment.centerRight, child: TextButton.icon(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: setup['secret']?.toString() ?? ''));
-                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Setup key copied.')));
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Setup key copied.')));
+                  }
                 },
                 icon: const Icon(Icons.copy, size: 18), label: const Text('Copy setup key'),
               )),

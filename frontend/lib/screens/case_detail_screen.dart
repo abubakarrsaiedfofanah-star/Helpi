@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/app_state.dart';
 import '../core/case_categories.dart';
 import '../core/theme.dart';
+import '../core/money.dart';
 import 'messages_screen.dart';
 
 class CaseDetailScreen extends StatefulWidget {
@@ -17,9 +18,10 @@ class CaseDetailScreen extends StatefulWidget {
 
 class _CaseDetailScreenState extends State<CaseDetailScreen> {
   bool contacting = false;
+  bool get isOwnRequest => widget.item['isMine'] == true;
 
   Future<void> _messageRequester() async {
-    if (contacting) return;
+    if (contacting || isOwnRequest) return;
     setState(() => contacting = true);
     try {
       final state = context.read<AppState>();
@@ -90,9 +92,9 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     setState(() => contacting = true);
     try {
       final state = context.read<AppState>();
-      final amountMinor = (value * 100).round();
+      final amountMinor = toMinorUnits(value, currency);
       final offerText =
-          'I would like to offer $currency ${value.toStringAsFixed(2)}. Let’s connect to discuss details.';
+          'I would like to offer $currency ${value.toStringAsFixed(currencyMinorDigits(currency))}. Let’s connect to discuss details.';
       final Map<String, dynamic> thread = state.demoMode
           ? {
               'id': 'demo-direct-${widget.item['id']}',
@@ -189,7 +191,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: isOwnRequest ? null : SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Center(
           child: ConstrainedBox(
@@ -256,13 +258,15 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      Text(
-                        _requesterName(item),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 23,
-                          fontWeight: FontWeight.w900,
-                        ),
+                      Row(
+                        children: [
+                          _requesterAvatar(item),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(
+                            _requesterName(item),
+                            style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900),
+                          )),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -288,7 +292,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '$currency ${requested.toStringAsFixed(0)}',
+                          '$currency ${requested.toStringAsFixed(currencyMinorDigits(currency))}',
                           style: const TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.w900,
@@ -299,15 +303,17 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: contacting ? null : _offerAndContact,
-                    icon: const Icon(Icons.volunteer_activism_outlined),
-                    label: const Text('Offer a specific amount'),
+                if (!isOwnRequest) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: contacting ? null : _offerAndContact,
+                      icon: const Icon(Icons.volunteer_activism_outlined),
+                      label: const Text('Offer a specific amount'),
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 14),
                 const Card(
                   child: Padding(
@@ -326,9 +332,31 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     );
   }
 
-  double _major(dynamic value) => value is num
-      ? value / 100
-      : (double.tryParse(value?.toString() ?? '') ?? 0) / 100;
+  double _major(dynamic value) {
+    final currency = (widget.item['currency'] ?? '').toString();
+    return value is num
+        ? fromMinorUnits(value, currency)
+        : fromMinorUnits(double.tryParse(value?.toString() ?? '') ?? 0, currency);
+  }
+
+  Widget _requesterAvatar(Map<String, dynamic> item) {
+    final identityIsAnonymous = item['publicIdentityMode'] == 'ANONYMOUS';
+    final owner = item['owner'];
+    final photoUserId = !identityIsAnonymous && owner is Map
+        ? owner['profilePhotoUserId']?.toString()
+        : null;
+    final updatedAt = owner is Map ? owner['profilePhotoUpdatedAt']?.toString() : null;
+    final photoUrl = photoUserId == null
+        ? null
+        : context.read<AppState>().api.profilePhotoUrl(photoUserId, version: updatedAt);
+    return CircleAvatar(
+      radius: 24,
+      backgroundColor: Colors.white24,
+      foregroundImage: photoUrl == null ? null : NetworkImage(photoUrl),
+      onForegroundImageError: photoUrl == null ? null : (_, __) {},
+      child: const Icon(Icons.person_outline, color: Colors.white),
+    );
+  }
 
   String _requesterName(Map<String, dynamic> item) {
     // A request may be posted by a helper for someone without a Helpi account.

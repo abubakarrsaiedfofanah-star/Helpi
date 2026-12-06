@@ -114,6 +114,17 @@ CREATE TABLE "User" (
 
 
 -- CreateTable
+CREATE TABLE "UserProfilePhoto" (
+    "userId" TEXT NOT NULL,
+    "imageData" BYTEA NOT NULL,
+    "mimeType" TEXT NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "UserProfilePhoto_pkey" PRIMARY KEY ("userId")
+);
+
+
+-- CreateTable
 CREATE TABLE "Referral" (
     "id" TEXT NOT NULL,
     "referrerId" TEXT NOT NULL,
@@ -536,21 +547,6 @@ CREATE TABLE "CommunicationRoom" (
     "endedAt" TIMESTAMP(3),
 
     CONSTRAINT "CommunicationRoom_pkey" PRIMARY KEY ("id")
-);
-
-
--- CreateTable
-CREATE TABLE "SafeguardingCase" (
-    "id" TEXT NOT NULL,
-    "reportId" TEXT NOT NULL,
-    "status" "SafeguardingStatus" NOT NULL DEFAULT 'OPEN',
-    "priority" TEXT NOT NULL DEFAULT 'NORMAL',
-    "assignedToId" TEXT,
-    "actionPlan" TEXT,
-    "resolvedAt" TIMESTAMP(3),
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "SafeguardingCase_pkey" PRIMARY KEY ("id")
 );
 
 COMMIT;

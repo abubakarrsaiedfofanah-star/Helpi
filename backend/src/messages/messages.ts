@@ -4,6 +4,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  InternalServerErrorException,
   Param,
   Post,
   Req,
@@ -19,12 +20,29 @@ import {
 } from 'class-validator';
 import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
+import { StorageService } from '../storage/storage.service';
+
+const zeroDecimalCurrencies = new Set(['BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF']);
+const threeDecimalCurrencies = new Set(['BHD','IQD','JOD','KWD','LYD','OMR','TND']);
+function currencyDigits(code: string) { const c=code.toUpperCase(); return zeroDecimalCurrencies.has(c)?0:threeDecimalCurrencies.has(c)?3:2; }
 
 export class SendMessageDto {
   @IsString()
   @MinLength(1)
   @MaxLength(4000)
   body!: string;
+}
+
+export class ChatUploadDto {
+  @IsString() @MaxLength(120) mimeType!: string;
+  @IsInt() @Min(1) @Max(104857600) sizeBytes!: number;
+}
+
+export class ChatAttachmentDto {
+  @IsString() @MinLength(1) @MaxLength(300) key!: string;
+  @IsString() @MinLength(1) @MaxLength(180) name!: string;
+  @IsString() @MaxLength(120) mimeType!: string;
+  @IsOptional() @IsString() @MaxLength(1000) caption?: string;
 }
 
 export class StartCaseChatDto {
@@ -42,7 +60,46 @@ export class StartCaseChatDto {
 
 @Controller('messages')
 export class MessagesController {
-  constructor(private p: PrismaService) {}
+  constructor(private p: PrismaService, private storage: StorageService) {}
+
+  private async participant(threadId: string, userId: string) {
+    const thread = await this.p.messageThread.findFirst({
+      where: { id: threadId, participants: { some: { id: userId } } },
+    });
+    if (!thread) throw new ForbiddenException();
+    return thread;
+  }
+
+  @Post('threads/:id/attachments/upload-url')
+  async chatUploadUrl(@Req() r: Request, @Param('id') id: string, @Body() d: ChatUploadDto) {
+    const uid = (r as any).user.sub;
+    await this.participant(id, uid);
+    if (!d.mimeType.startsWith('image/') && !d.mimeType.startsWith('video/')) {
+      throw new BadRequestException('Choose an image or video.');
+    }
+    try {
+      return await this.storage.createUploadUrl({ ownerId: uid, mimeType: d.mimeType, sizeBytes: d.sizeBytes, folder: 'chat-media' });
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : '';
+      if (reason.includes('not configured')) throw new InternalServerErrorException('Chat media storage is not configured on the API.');
+      throw new BadRequestException(reason || 'This file cannot be uploaded.');
+    }
+  }
+
+  @Post('threads/:id/attachments')
+  async sendAttachment(@Req() r: Request, @Param('id') id: string, @Body() d: ChatAttachmentDto) {
+    const uid = (r as any).user.sub;
+    await this.participant(id, uid);
+    if (!d.key.startsWith(`chat-media/${uid}/`) || (!d.mimeType.startsWith('image/') && !d.mimeType.startsWith('video/'))) {
+      throw new BadRequestException('Invalid chat attachment.');
+    }
+    const message = await this.p.message.create({ data: {
+      threadId: id, senderId: uid, body: d.caption?.trim() || '',
+      attachmentKey: d.key, attachmentName: d.name, attachmentMimeType: d.mimeType,
+    } });
+    await this.p.messageThread.update({ where: { id }, data: { updatedAt: new Date() } });
+    return { ...message, attachmentUrl: (await this.storage.createDownloadUrl(d.key)).downloadUrl };
+  }
 
   @Get('threads')
   async threads(@Req() r: Request) {
@@ -71,7 +128,7 @@ export class MessagesController {
         messages: {
           orderBy: { createdAt: 'desc' },
           take: 1,
-          select: { body: true },
+          select: { body: true, attachmentName: true, attachmentMimeType: true },
         },
       },
       orderBy: { updatedAt: 'desc' },
@@ -153,7 +210,7 @@ export class MessagesController {
     }
 
     const message = d.offerAmountMinor
-      ? `I would like to offer ${request.currency} ${(d.offerAmountMinor / 100).toFixed(2)}. Let's connect to discuss details.`
+      ? `I would like to offer ${request.currency} ${(d.offerAmountMinor / (10 ** currencyDigits(request.currency))).toFixed(currencyDigits(request.currency))}. Let's connect to discuss details.`
       : `Hello, I saw your support request and would like to talk about how I can help.`;
     const existingMessageCount = await this.p.message.count({ where: { threadId: thread.id } });
     if (d.offerAmountMinor || existingMessageCount === 0) {
@@ -176,11 +233,15 @@ export class MessagesController {
       where: { id, participants: { some: { id: uid } } },
     });
     if (!thread) throw new ForbiddenException();
-    return this.p.message.findMany({
+    const messages = await this.p.message.findMany({
       where: { threadId: id },
       orderBy: { createdAt: 'desc' },
       take: 200,
-    }).then((items) => items.reverse());
+    });
+    return Promise.all(messages.reverse().map(async (message) => ({
+      ...message,
+      attachmentUrl: message.attachmentKey ? (await this.storage.createDownloadUrl(message.attachmentKey)).downloadUrl : null,
+    })));
   }
 
   @Post('threads/:id')

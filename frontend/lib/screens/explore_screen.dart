@@ -201,7 +201,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
               onChanged: (value) => setState(() => query = value.trim()),
               decoration: InputDecoration(
                 hintText: l.get('search_people_groups'),
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search),
                 isDense: true,
               ),
             ),

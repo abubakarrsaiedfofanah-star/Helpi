@@ -6,6 +6,21 @@ BEGIN;
 
 
 -- CreateTable
+CREATE TABLE "SafeguardingCase" (
+    "id" TEXT NOT NULL,
+    "reportId" TEXT NOT NULL,
+    "status" "SafeguardingStatus" NOT NULL DEFAULT 'OPEN',
+    "priority" TEXT NOT NULL DEFAULT 'NORMAL',
+    "assignedToId" TEXT,
+    "actionPlan" TEXT,
+    "resolvedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SafeguardingCase_pkey" PRIMARY KEY ("id")
+);
+
+
+-- CreateTable
 CREATE TABLE "PaymentProvider" (
     "id" TEXT NOT NULL,
     "countryCode" TEXT NOT NULL,
@@ -462,6 +477,10 @@ CREATE INDEX "_ThreadParticipants_B_index" ON "_ThreadParticipants"("B");
 
 
 -- AddForeignKey
+ALTER TABLE "UserProfilePhoto" ADD CONSTRAINT "UserProfilePhoto_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+
+-- AddForeignKey
 ALTER TABLE "Referral" ADD CONSTRAINT "Referral_referrerId_fkey" FOREIGN KEY ("referrerId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 
@@ -503,17 +522,5 @@ ALTER TABLE "Message" ADD CONSTRAINT "Message_threadId_fkey" FOREIGN KEY ("threa
 
 -- AddForeignKey
 ALTER TABLE "Message" ADD CONSTRAINT "Message_senderId_fkey" FOREIGN KEY ("senderId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
-
--- AddForeignKey
-ALTER TABLE "Report" ADD CONSTRAINT "Report_reporterId_fkey" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
-
--- AddForeignKey
-ALTER TABLE "Report" ADD CONSTRAINT "Report_caseId_fkey" FOREIGN KEY ("caseId") REFERENCES "HelpCase"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
-
--- AddForeignKey
-ALTER TABLE "Notification" ADD CONSTRAINT "Notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 COMMIT;

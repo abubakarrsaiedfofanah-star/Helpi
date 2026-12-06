@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../services/api.dart';
@@ -15,6 +14,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final storage = const FlutterSecureStorage();
   bool loading = true;
   String? access;
+  bool welcomePending = false;
+  bool welcomeIsRegistration = false;
   String? lastDevelopmentVerificationToken;
   Map<String, dynamic>? user;
   DateTime? _pausedAt;
@@ -46,6 +47,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool get authenticated => access != null;
+  void completeWelcome() {
+    if (!welcomePending) return;
+    welcomePending = false;
+    notifyListeners();
+  }
+
   bool get demoMode => helpiDemoMode;
   String get displayName {
     final current = user ?? const <String, dynamic>{};
@@ -177,6 +184,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<String?> login(String email, String password, {String? mfa}) async {
     if (helpiDemoMode) {
+      welcomePending = true;
+      welcomeIsRegistration = false;
       access = 'demo-access';
       user = {
         'id': 'demo-user',
@@ -189,6 +198,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return null;
     }
     try {
+      welcomePending = true;
+      welcomeIsRegistration = false;
       final r = await api.login(email, password, mfa: mfa);
       await _set(r);
       return null;
@@ -205,9 +216,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     bool anonymousPublic = false,
     String? publicAlias,
     String? supportGroup,
+    String? profilePhotoBase64,
+    String? profilePhotoMimeType,
   }) async {
     lastDevelopmentVerificationToken = null;
     if (helpiDemoMode) {
+      welcomePending = true;
+      welcomeIsRegistration = true;
       access = 'demo-access';
       user = {
         'id': 'demo-user',
@@ -231,10 +246,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final r = await api.register(name, email, password, country,
           anonymousPublic: anonymousPublic,
           publicAlias: publicAlias,
-          supportGroup: supportGroup);
+          supportGroup: supportGroup,
+          profilePhotoBase64: profilePhotoBase64,
+          profilePhotoMimeType: profilePhotoMimeType);
       lastDevelopmentVerificationToken =
           r['verificationTokenForDevelopment']?.toString();
-      if (r['accessToken'] != null) await _set(r);
+      if (r['accessToken'] != null) {
+        welcomePending = true;
+        welcomeIsRegistration = true;
+        await _set(r);
+      }
       return null;
     } catch (e) {
       return e.toString().replaceFirst('Exception: ', '');
@@ -250,9 +271,42 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  Future<String?> updateProfile(Map<String, dynamic> changes) async {
+    if (helpiDemoMode) {
+      user = {...?user, ...changes};
+      notifyListeners();
+      return null;
+    }
+    try {
+      final updated = await api.updateProfile(changes);
+      user = {...?user, ...updated};
+      if (user?['hasProfilePhoto'] == true && user?['id'] != null) {
+        user!['profilePhotoUrl'] = api.profilePhotoUrl(
+          user!['id'].toString(),
+          version: user!['profilePhotoUpdatedAt']?.toString() ??
+              DateTime.now().toIso8601String(),
+        );
+      } else {
+        user?.remove('profilePhotoUrl');
+      }
+      notifyListeners();
+      return null;
+    } catch (error) {
+      return error.toString().replaceFirst('Exception: ', '');
+    }
+  }
+
   Future<void> _set(Map<String, dynamic> r) async {
     access = r['accessToken'];
-    user = r['user'];
+    user = r['user'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(r['user'])
+        : r['user'];
+    if (user?['hasProfilePhoto'] == true && user?['id'] != null) {
+      user!['profilePhotoUrl'] = api.profilePhotoUrl(
+        user!['id'].toString(),
+        version: user!['profilePhotoUpdatedAt']?.toString(),
+      );
+    }
     api.token = access;
     await storage.write(key: 'access', value: r['accessToken']);
     await storage.write(key: 'refresh', value: r['refreshToken']);

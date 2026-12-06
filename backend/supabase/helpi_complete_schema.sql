@@ -95,6 +95,16 @@ CREATE TABLE "User" (
 );
 
 -- CreateTable
+CREATE TABLE "UserProfilePhoto" (
+    "userId" TEXT NOT NULL,
+    "imageData" BYTEA NOT NULL,
+    "mimeType" TEXT NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "UserProfilePhoto_pkey" PRIMARY KEY ("userId")
+);
+
+-- CreateTable
 CREATE TABLE "Referral" (
     "id" TEXT NOT NULL,
     "referrerId" TEXT NOT NULL,
@@ -888,6 +898,9 @@ CREATE INDEX "CountryConfiguration_enabled_idx" ON "CountryConfiguration"("enabl
 CREATE INDEX "_ThreadParticipants_B_index" ON "_ThreadParticipants"("B");
 
 -- AddForeignKey
+ALTER TABLE "UserProfilePhoto" ADD CONSTRAINT "UserProfilePhoto_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Referral" ADD CONSTRAINT "Referral_referrerId_fkey" FOREIGN KEY ("referrerId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -1048,6 +1061,9 @@ ALTER TABLE "_ThreadParticipants" ADD CONSTRAINT "_ThreadParticipants_B_fkey" FO
 
 -- Enforce one account per email regardless of casing or surrounding whitespace.
 CREATE UNIQUE INDEX "User_email_normalized_key" ON "User" (LOWER(BTRIM("email")));
+
+-- Enforce the single-administrator invariant for every API write path.
+CREATE UNIQUE INDEX "User_single_admin_key" ON "User" ("role") WHERE "role" = 'ADMIN';
 
 
 -- Initial country settings used by the app and admin country-operations screens.

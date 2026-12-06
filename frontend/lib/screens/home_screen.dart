@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/app_state.dart';
 import '../core/case_categories.dart';
 import '../core/localization.dart';
+import '../core/money.dart';
 import '../core/theme.dart';
 import '../widgets.dart';
 import 'case_create_screen.dart';
@@ -143,10 +144,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           decoration: BoxDecoration(
                               color: navy,
                               borderRadius: BorderRadius.circular(14)),
-                          child: Row(children: [
-                            const Icon(Icons.visibility_outlined,
+                          child: const Row(children: [
+                            Icon(Icons.visibility_outlined,
                                 color: Colors.white, size: 18),
-                            const SizedBox(width: 8),
+                            SizedBox(width: 8),
                             Expanded(
                                 child: Text(
                                     'Preview mode · sample people and requests.',
@@ -165,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(children: [
+                              const Row(children: [
                                 Icon(Icons.volunteer_activism_outlined,
                                     color: Colors.white),
                                 SizedBox(width: 8),
@@ -175,13 +176,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                         fontSize: 12,
                                         fontWeight: FontWeight.w800))
                               ]),
-                              SizedBox(height: 10),
+                              const SizedBox(height: 10),
                               Text(l.get('connect_directly'),
                                   style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 23,
                                       fontWeight: FontWeight.w900)),
-                              SizedBox(height: 7),
+                              const SizedBox(height: 7),
                               Text(l.get('browse_help'),
                                   style:
                                       const TextStyle(color: Colors.white70)),
@@ -269,7 +270,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                     q.clear();
                                     _search();
                                   }))
-                              .toList()
                         ],
                       ),
                       const SizedBox(height: 22),
@@ -322,7 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               delegate: SliverChildBuilderDelegate(
                                 (_, i) {
                                   final item = cases[i];
-                                  final goal = (item['goalMinor'] ?? 0) / 100;
+                                  final goal = fromMinorUnits((item['goalMinor'] ?? 0) as num, (item['currency'] ?? '').toString());
                                   return Center(
                                       child: ConstrainedBox(
                                     constraints:
