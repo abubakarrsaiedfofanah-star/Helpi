@@ -12,7 +12,7 @@ interface SidebarProps {
 
 export function Sidebar({ open, tab, setTab, setOpen, tabs, onSignOut }: SidebarProps) {
   const groups = [
-    { label: 'Community', items: tabs.filter((item) => ['overview', 'requests', 'people', 'organizations'].includes(item.id)) },
+    { label: 'Community', items: tabs.filter((item) => ['overview', 'requests', 'people', 'messages', 'organizations'].includes(item.id)) },
     { label: 'Oversight', items: tabs.filter((item) => ['safety', 'audit'].includes(item.id)) },
   ];
 

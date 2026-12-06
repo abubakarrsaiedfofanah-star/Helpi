@@ -4,12 +4,13 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import { CaseStatus, UserRole, UserStatus } from '@prisma/client';
-import { IsIn } from 'class-validator';
+import { IsIn, IsString, MaxLength, MinLength } from 'class-validator';
 import { Request } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt.guard';
@@ -29,6 +30,19 @@ class ReportStatusDto {
 class RequestStatusDto {
   @IsIn([CaseStatus.PUBLISHED, CaseStatus.PAUSED])
   status!: 'PUBLISHED' | 'PAUSED';
+}
+
+class ReviewThreadDto {
+  @IsString() @MinLength(12) @MaxLength(300)
+  reason!: string;
+}
+
+class AdminMessageDto extends ReviewThreadDto {
+  @IsString() @MinLength(1) @MaxLength(4000)
+  body!: string;
+
+  @IsIn(['MESSAGE', 'WARNING'])
+  kind!: 'MESSAGE' | 'WARNING';
 }
 
 @Controller('admin')
@@ -53,6 +67,33 @@ export class AdminController {
       ? status
       : undefined;
     return this.admin.users(search, validStatus, Number(page) || 1, Number(pageSize) || 25);
+  }
+
+  @Get('messages/members')
+  messageMembers(@Query('q') search = '') {
+    return this.admin.messageMembers(search);
+  }
+
+  @Get('messages/threads')
+  messageThreads(@Query('q') search = '') {
+    return this.admin.messageThreads(search);
+  }
+
+  @Post('messages/threads/:id/review')
+  reviewThread(@Req() request: Request, @Param('id') id: string, @Body() body: ReviewThreadDto) {
+    const actor = (request as any).user;
+    return this.admin.reviewThread(
+      actor.sub, id, body.reason, request.ip, request.headers['user-agent']?.toString(),
+    );
+  }
+
+  @Post('messages/members/:id/messages')
+  sendMemberMessage(@Req() request: Request, @Param('id') id: string, @Body() body: AdminMessageDto) {
+    const actor = (request as any).user;
+    return this.admin.sendMemberMessage(
+      actor.sub, id, body.body, body.kind, body.reason, request.ip,
+      request.headers['user-agent']?.toString(),
+    );
   }
 
   @Patch('users/:id/status')

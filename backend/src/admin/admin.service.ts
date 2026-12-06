@@ -8,6 +8,7 @@ import {
 import { CaseStatus, Prisma, UserRole, UserStatus } from '@prisma/client';
 
 import { PrismaService } from '../prisma.service';
+import { StorageService } from '../storage/storage.service';
 
 const userAdminFields = {
   id: true,
@@ -23,15 +24,15 @@ const userAdminFields = {
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService) {}
 
   async dashboard() {
     const [users, activeUsers, pendingUsers, suspendedUsers, publishedRequests,
       openReports, safeguarding, organizations, requestGroups] = await Promise.all([
-      this.prisma.user.count(),
-      this.prisma.user.count({ where: { status: 'ACTIVE' } }),
-      this.prisma.user.count({ where: { status: 'PENDING' } }),
-      this.prisma.user.count({ where: { status: 'SUSPENDED' } }),
+      this.prisma.user.count({ where: { role: { not: UserRole.ADMIN } } }),
+      this.prisma.user.count({ where: { role: { not: UserRole.ADMIN }, status: 'ACTIVE' } }),
+      this.prisma.user.count({ where: { role: { not: UserRole.ADMIN }, status: 'PENDING' } }),
+      this.prisma.user.count({ where: { role: { not: UserRole.ADMIN }, status: 'SUSPENDED' } }),
       this.prisma.helpCase.count({ where: { status: 'PUBLISHED' } }),
       this.prisma.report.count({ where: { status: { in: ['OPEN', 'IN_REVIEW'] } } }),
       this.prisma.safeguardingCase.count({
@@ -65,6 +66,7 @@ export class AdminService {
     );
     const term = search.trim();
     const where: Prisma.UserWhereInput = {
+      role: { not: UserRole.ADMIN },
       ...(status ? { status } : {}),
       ...(term
         ? {
@@ -87,6 +89,168 @@ export class AdminService {
       this.prisma.user.count({ where }),
     ]);
     return { items, total, page: safePage, pageSize: safePageSize };
+  }
+
+  async messageMembers(search = '') {
+    const term = search.trim();
+    if (term.length < 2) return [];
+    return this.prisma.user.findMany({
+      where: {
+        role: { not: UserRole.ADMIN },
+        status: UserStatus.ACTIVE,
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { email: { contains: term, mode: 'insensitive' } },
+          { countryCode: { contains: term, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, name: true, email: true, role: true, supportGroup: true, countryCode: true },
+      orderBy: { name: 'asc' },
+      take: 25,
+    });
+  }
+
+  async messageThreads(search = '') {
+    const term = search.trim();
+    const where: Prisma.MessageThreadWhereInput = {
+      messages: { some: {} },
+      ...(term ? {
+        participants: { some: { role: { not: UserRole.ADMIN }, OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { email: { contains: term, mode: 'insensitive' } },
+        ] } },
+      } : {}),
+    };
+    const threads = await this.prisma.messageThread.findMany({
+      where,
+      select: {
+        id: true,
+        status: true,
+        case: { select: { id: true, category: true, title: true } },
+        participants: { where: { role: { not: UserRole.ADMIN } }, select: {
+          id: true, name: true, email: true, role: true, supportGroup: true,
+        } },
+        messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
+        _count: { select: { messages: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+    });
+    return threads.map(({ messages, _count, ...thread }) => ({
+      ...thread,
+      lastMessageAt: messages[0]?.createdAt ?? null,
+      messageCount: _count.messages,
+    }));
+  }
+
+  async reviewThread(
+    adminId: string,
+    threadId: string,
+    reason: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const reviewReason = reason.trim();
+    if (reviewReason.length < 12 || reviewReason.length > 300) {
+      throw new BadRequestException('Enter a safety reason of 12 to 300 characters.');
+    }
+    const thread = await this.prisma.messageThread.findUnique({
+      where: { id: threadId },
+      select: {
+        id: true,
+        status: true,
+        participants: { select: { id: true, name: true, email: true, role: true } },
+        messages: {
+          orderBy: { createdAt: 'asc' }, take: 200,
+          select: {
+            id: true, senderId: true, body: true, createdAt: true,
+            attachmentKey: true, attachmentName: true, attachmentMimeType: true,
+            sender: { select: { id: true, name: true, role: true } },
+          },
+        },
+      },
+    });
+    if (!thread) throw new NotFoundException('Conversation not found.');
+    if (!thread.participants.some((participant) => participant.role !== UserRole.ADMIN)) {
+      throw new NotFoundException('Conversation not found.');
+    }
+
+    await this.prisma.auditLog.create({ data: {
+      userId: adminId,
+      action: 'ADMIN_CHAT_REVIEWED',
+      ipAddress,
+      userAgent,
+      metadata: { threadId, reason: reviewReason, messageCount: thread.messages.length },
+    } });
+
+    const messages = await Promise.all(thread.messages.map(async (message) => ({
+      ...message,
+      sender: { ...message.sender, name: message.sender.role === UserRole.ADMIN ? 'Helpi Safety Team' : message.sender.name },
+      attachmentUrl: message.attachmentKey
+        ? (await this.storage.createDownloadUrl(message.attachmentKey)).downloadUrl
+        : null,
+    })));
+    return { id: thread.id, status: thread.status, participants: thread.participants, messages };
+  }
+
+  async sendMemberMessage(
+    adminId: string,
+    recipientId: string,
+    body: string,
+    kind: 'MESSAGE' | 'WARNING',
+    reason: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const text = body.trim();
+    const auditReason = reason.trim();
+    if (!text || text.length > 4000) throw new BadRequestException('Enter a message of 1 to 4,000 characters.');
+    if (auditReason.length < 12 || auditReason.length > 300) {
+      throw new BadRequestException('Enter a reason of 12 to 300 characters.');
+    }
+    const recipient = await this.prisma.user.findFirst({
+      where: { id: recipientId, role: { not: UserRole.ADMIN }, status: UserStatus.ACTIVE },
+      select: { id: true },
+    });
+    if (!recipient) throw new NotFoundException('Active community member not found.');
+
+    const participantFilter: Prisma.MessageThreadWhereInput = {
+      caseId: null,
+      status: 'OPEN',
+      AND: [
+        { participants: { some: { id: adminId } } },
+        { participants: { some: { id: recipientId } } },
+        { participants: { every: { id: { in: [adminId, recipientId] } } } },
+      ],
+    };
+    let thread = await this.prisma.messageThread.findFirst({ where: participantFilter, select: { id: true } });
+    if (!thread) {
+      thread = await this.prisma.messageThread.create({
+        data: { participants: { connect: [{ id: adminId }, { id: recipientId }] } },
+        select: { id: true },
+      });
+    }
+
+    const messageBody = `${kind === 'WARNING' ? 'Safety notice from Helpi: ' : 'Message from Helpi Support: '}${text}`;
+    const now = new Date();
+    const [, message] = await this.prisma.$transaction([
+      this.prisma.messageThread.update({ where: { id: thread.id }, data: { updatedAt: now } }),
+      this.prisma.message.create({ data: { threadId: thread.id, senderId: adminId, body: messageBody } }),
+      this.prisma.notification.create({ data: {
+        userId: recipientId,
+        type: 'MESSAGE',
+        title: kind === 'WARNING' ? 'Safety notice from Helpi' : 'Message from Helpi Support',
+        body: text.slice(0, 180),
+      } }),
+      this.prisma.auditLog.create({ data: {
+        userId: adminId,
+        action: kind === 'WARNING' ? 'ADMIN_WARNING_SENT' : 'ADMIN_MEMBER_MESSAGE_SENT',
+        ipAddress,
+        userAgent,
+        metadata: { targetUserId: recipientId, threadId: thread.id, reason: auditReason },
+      } }),
+    ]);
+    return { threadId: thread.id, message };
   }
 
   async setUserStatus(

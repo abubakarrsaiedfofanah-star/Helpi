@@ -144,7 +144,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     final threadCase = thread['case'];
                     final title = threadCase is Map
                         ? (threadCase['title']?.toString() ?? 'Support request')
-                        : 'Support request';
+                        : 'Helpi Support';
                     final participants = thread['participants'];
                     final peerName = _peerName(participants, currentUserId);
                     final latest = thread['lastMessage'] ??

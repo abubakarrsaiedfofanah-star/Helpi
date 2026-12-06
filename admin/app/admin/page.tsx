@@ -7,13 +7,14 @@ import { Header } from '../../components/Header';
 import { HelpiLogo } from '../../components/HelpiLogo';
 import { OrganizationsView } from '../../components/OrganizationsView';
 import { PeopleView } from '../../components/PeopleView';
+import { MessagesAdminView } from '../../components/MessagesAdminView';
 import { PasswordInput } from '../../components/PasswordInput';
 import { RequestsView } from '../../components/RequestsView';
 import { SafetyReportsView } from '../../components/SafetyReportsView';
 import { Sidebar } from '../../components/Sidebar';
 import { adminFetch, api, clearAdminSession, saveAdminSession } from '../../lib/api';
 
-type Tab = 'overview' | 'requests' | 'people' | 'organizations' | 'safety' | 'audit';
+type Tab = 'overview' | 'requests' | 'people' | 'messages' | 'organizations' | 'safety' | 'audit';
 type Dashboard = {
   users: number;
   activeUsers: number;
@@ -30,6 +31,7 @@ const tabs: { id: Tab; label: string; icon: string }[] = [
   { id: 'overview', label: 'Dashboard', icon: 'H' },
   { id: 'requests', label: 'Requests', icon: 'R' },
   { id: 'people', label: 'People', icon: 'P' },
+  { id: 'messages', label: 'Messages', icon: 'M' },
   { id: 'organizations', label: 'Organizations', icon: 'O' },
   { id: 'safety', label: 'Safety reports', icon: '!' },
   { id: 'audit', label: 'Audit trail', icon: 'A' },
@@ -38,6 +40,7 @@ const tabs: { id: Tab; label: string; icon: string }[] = [
 const featureCards: [string, string, Tab][] = [
   ['Support requests', 'Browse requests by support group and amount.', 'requests'],
   ['People', 'Manage member accounts and access.', 'people'],
+  ['Community messages', 'Contact members and review chats for a documented safety concern.', 'messages'],
   ['Organizations', 'See NGOs and community partners.', 'organizations'],
   ['Community safety', 'Review community conduct reports.', 'safety'],
 ];
@@ -46,6 +49,7 @@ const titles: Record<Tab, string> = {
   overview: 'Connect people with support.',
   requests: 'Requests by support group.',
   people: 'Community accounts and access.',
+  messages: 'Keep community conversations safe.',
   organizations: 'Organizations and community helpers.',
   safety: 'Support a safe community.',
   audit: 'Review administrator activity.',
@@ -194,7 +198,8 @@ export default function Page() {
         {tab === 'overview' ? <DashboardOverview d={d} title={titles[tab]} error={error} loading={dashboardLoading} load={() => void load(token)} setTab={setTab} cards={cards} featureCards={featureCards} />
           : tab === 'requests' ? <RequestsView token={token} search={search} />
             : tab === 'people' ? <PeopleView token={token} search={search} />
-              : tab === 'organizations' ? <OrganizationsView token={token} search={search} />
+                : tab === 'messages' ? <MessagesAdminView token={token} search={search} />
+                  : tab === 'organizations' ? <OrganizationsView token={token} search={search} />
                 : tab === 'safety' ? <SafetyReportsView token={token} search={search} />
                   : <AuditTrailView token={token} search={search} />}
       </section>

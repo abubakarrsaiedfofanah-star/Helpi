@@ -24,6 +24,9 @@ The access token is kept in the browser's session storage and cleared when the a
 - **People:** searchable accounts with status and group; admins can suspend or reactivate accounts. Pending accounts cannot be activated from this workspace.
 - **Organizations:** registered NGOs and community partners.
 - **Safety reports:** open and in-review reports; resolution and dismissal actions are audit logged.
-- **Audit trail:** recent admin changes and their metadata.
+- **Messages:** administrators can contact active members and send safety notices. Existing chat text remains hidden until the administrator enters a specific review reason; each review and message is recorded with its reason, target, IP, and time.
+- **Audit trail:** recent admin changes, member contact, safety notices, and conversation review records with their metadata.
+
+Conversation review is a limited safety tool for member reports, safeguarding concerns, or other documented concerns. Helpi informs community members that authorized administrators may review messages for those purposes. Review access is logged; routine browsing of private conversations is not an appropriate use of this workspace.
 
 The portal does not review financial need, ask for a request reason, verify payment, or track transfers.

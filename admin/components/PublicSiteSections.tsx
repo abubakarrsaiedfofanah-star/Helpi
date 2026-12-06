@@ -65,6 +65,11 @@ export function WhatWeDoSection() {
         <div><p className={styles.eyebrow}>ONE SHARED COMMUNITY</p><h2>Find a way to connect.</h2></div>
         <a className={styles.primaryButton} href="/community/">Open the Helpi app</a>
       </section>
+      <section className={styles.missionSection} aria-labelledby="community-safety-title">
+        <p className={styles.eyebrow}>COMMUNITY SAFETY</p>
+        <h2 id="community-safety-title">Messages may be reviewed when safety requires it.</h2>
+        <p>Helpi administrators may review a conversation to respond to a member report or a documented safety concern. Each review is recorded, and administrators can contact members from a clearly identified Helpi Safety Team account.</p>
+      </section>
     </div>
   );
 }

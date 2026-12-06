@@ -42,7 +42,7 @@ export function AuditTrailView({ token, search }: { token: string; search: strin
   useEffect(() => { void load(); }, [token]);
 
   return <>
-    <section className="sectionHead requestHeading"><div><p className="eyebrow">ADMIN ACCOUNTABILITY</p><h1>Audit trail</h1><p>Administrator actions that change accounts or report status are recorded here.</p></div><button className="ghost" onClick={() => void load()} disabled={loading}>Refresh</button></section>
+    <section className="sectionHead requestHeading"><div><p className="eyebrow">ADMIN ACCOUNTABILITY</p><h1>Audit trail</h1><p>Account changes, safety notices, member messages, and each conversation review are recorded here.</p></div><button className="ghost" onClick={() => void load()} disabled={loading}>Refresh</button></section>
     {error && <div className="alert" role="alert">{error}</div>}{loading && <div className="inlineStatus">Loading administrator activity…</div>}
     {!loading && !error && !visible.length && <div className="emptyState"><h3>{events.length ? 'No matching activity' : 'No administrator activity yet'}</h3><p>{events.length ? 'Try another search term.' : 'Recorded actions will appear here.'}</p></div>}
     <section className="reportList">{visible.map((event) => <article className="reportCard" key={event.id}>

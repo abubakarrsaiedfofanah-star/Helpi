@@ -123,7 +123,7 @@ export class MessagesController {
           },
         },
         participants: {
-          select: { id: true, name: true, publicAlias: true, publicIdentityMode: true },
+          select: { id: true, name: true, publicAlias: true, publicIdentityMode: true, role: true },
         },
         messages: {
           orderBy: { createdAt: 'desc' },
@@ -151,9 +151,11 @@ export class MessagesController {
           countryCode: request.countryCode,
           city: request.city,
         } : null,
-        participants: participants.map(({ id, name, publicAlias, publicIdentityMode }) => ({
+        participants: participants.map(({ id, name, publicAlias, publicIdentityMode, role }) => ({
           id,
-          name: request && id === request.ownerId
+          name: role === 'ADMIN'
+            ? 'Helpi Safety Team'
+            : request && id === request.ownerId
             ? requesterName
             : publicIdentityMode === 'ANONYMOUS'
               ? 'Anonymous member'
