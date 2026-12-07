@@ -21,6 +21,7 @@ import {
 import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { MessagesGateway } from './messages.gateway';
 
 const zeroDecimalCurrencies = new Set(['BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF']);
 const threeDecimalCurrencies = new Set(['BHD','IQD','JOD','KWD','LYD','OMR','TND']);
@@ -60,7 +61,7 @@ export class StartCaseChatDto {
 
 @Controller('messages')
 export class MessagesController {
-  constructor(private p: PrismaService, private storage: StorageService) {}
+  constructor(private p: PrismaService, private storage: StorageService, private gateway: MessagesGateway) {}
 
   private async participant(threadId: string, userId: string) {
     const thread = await this.p.messageThread.findFirst({
@@ -98,7 +99,9 @@ export class MessagesController {
       attachmentKey: d.key, attachmentName: d.name, attachmentMimeType: d.mimeType,
     } });
     await this.p.messageThread.update({ where: { id }, data: { updatedAt: new Date() } });
-    return { ...message, attachmentUrl: (await this.storage.createDownloadUrl(d.key)).downloadUrl };
+    const result = { ...message, attachmentUrl: (await this.storage.createDownloadUrl(d.key)).downloadUrl };
+    this.gateway.broadcastMessage(id, result);
+    return result;
   }
 
   @Get('threads')
@@ -215,8 +218,9 @@ export class MessagesController {
       ? `I would like to offer ${request.currency} ${(d.offerAmountMinor / (10 ** currencyDigits(request.currency))).toFixed(currencyDigits(request.currency))}. Let's connect to discuss details.`
       : `Hello, I saw your support request and would like to talk about how I can help.`;
     const existingMessageCount = await this.p.message.count({ where: { threadId: thread.id } });
+    let initialMessage;
     if (d.offerAmountMinor || existingMessageCount === 0) {
-      await this.p.message.create({
+      initialMessage = await this.p.message.create({
         data: { threadId: thread.id, senderId: userId, body: message },
       });
     }
@@ -224,6 +228,8 @@ export class MessagesController {
       where: { id: thread.id },
       data: { updatedAt: new Date() },
     });
+
+    if (initialMessage) this.gateway.broadcastMessage(thread.id, initialMessage);
 
     return { id: thread.id, title: request.title };
   }
@@ -264,6 +270,7 @@ export class MessagesController {
       where: { id },
       data: { updatedAt: new Date() },
     });
+    this.gateway.broadcastMessage(id, message);
     return message;
   }
 }

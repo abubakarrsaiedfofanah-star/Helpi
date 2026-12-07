@@ -309,10 +309,23 @@ class _ThreadScreenState extends State<ThreadScreen> {
     final socket = io.io('$origin/realtime', <String,dynamic>{'transports':['websocket'],'auth':{'token':token},'autoConnect':true});
     _realtime = socket;
     socket.onConnect((_) => socket.emit('thread:join', {'threadId':widget.id}));
+    socket.on('message:new', _receiveRealtimeMessage);
     socket.on('call:incoming', (event) {
       if (!mounted || event is! Map || event['threadId']?.toString() != widget.id) return;
       _incomingCall(event['type']?.toString() == 'video');
     });
+  }
+
+  void _receiveRealtimeMessage(dynamic value) {
+    if (!mounted || value is! Map) return;
+    final message = Map<String, dynamic>.from(value);
+    final id = message['id']?.toString();
+    if (id == null || messages.any((known) => known['id']?.toString() == id)) return;
+    setState(() {
+      messages.add(message);
+      error = null;
+    });
+    _scrollToLatest();
   }
 
   Future<void> _incomingCall(bool video) async {

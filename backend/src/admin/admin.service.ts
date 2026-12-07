@@ -9,6 +9,7 @@ import { CaseStatus, Prisma, UserRole, UserStatus } from '@prisma/client';
 
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { MessagesGateway } from '../messages/messages.gateway';
 
 const userAdminFields = {
   id: true,
@@ -24,7 +25,11 @@ const userAdminFields = {
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    private readonly messagesGateway: MessagesGateway,
+  ) {}
 
   async dashboard() {
     const [users, activeUsers, pendingUsers, suspendedUsers, publishedRequests,
@@ -250,6 +255,7 @@ export class AdminService {
         metadata: { targetUserId: recipientId, threadId: thread.id, reason: auditReason },
       } }),
     ]);
+    this.messagesGateway.broadcastMessage(thread.id, message);
     return { threadId: thread.id, message };
   }
 

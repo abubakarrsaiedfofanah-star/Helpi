@@ -2,6 +2,7 @@ import Image from 'next/image';
 import styles from './public-site.module.css';
 import { DeviceAppLink } from '../../components/DeviceAppLink';
 import { AboutSection, WhatWeDoSection } from '../../components/PublicSiteSections';
+import { JourneyChooser } from '../../components/JourneyChooser';
 
 export const metadata = {
   title: 'Helpi | Connect for financial help',
@@ -65,31 +66,7 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      <section className={styles.audience} aria-label="Who Helpi is for">
-        <div className={styles.sectionIntro}>
-          <p className={styles.eyebrow}>ONE COMMUNITY APP</p>
-          <h2>There is a place for you here.</h2>
-          <p>One shared app connects people seeking financial help with helpers.</p>
-        </div>
-        <div className={styles.audienceGrid}>
-          <article className={styles.audienceCard}>
-            <span className={`${styles.audienceIcon} ${styles.supportIcon}`} aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
-            </span>
-            <h3>Looking for support?</h3>
-            <p>Browse financial help requests and connect with a helper.</p>
-            <a href="/community/">Find support <ArrowIcon /></a>
-          </article>
-          <article className={styles.audienceCard}>
-            <span className={`${styles.audienceIcon} ${styles.helpIcon}`} aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-            </span>
-            <h3>Ready to help?</h3>
-            <p>Review requests from people seeking financial help and choose whether to connect.</p>
-            <a href="/community/">Offer help <ArrowIcon /></a>
-          </article>
-        </div>
-      </section>
+      <JourneyChooser />
 
       <AboutSection />
       <WhatWeDoSection />
@@ -103,6 +80,15 @@ export default function PublicHomePage() {
           <article><span>01</span><h3>Join the community</h3><p>Create an account in the app and tell us a little about yourself.</p></article>
           <article><span>02</span><h3>Explore ways to connect</h3><p>Browse support requests or see where your help may be useful.</p></article>
           <article><span>03</span><h3>Take the next step</h3><p>Connect through Helpi and keep your support journey in one place.</p></article>
+        </div>
+      </section>
+
+      <section className={styles.faqSection} aria-labelledby="faq-title">
+        <div className={styles.faqHeading}><p className={styles.eyebrow}>GOOD TO KNOW</p><h2 id="faq-title">A few common questions.</h2></div>
+        <div className={styles.faqList}>
+          <details><summary>Does Helpi guarantee financial assistance?</summary><p>No. Helpi connects people seeking financial help with people who choose whether to contact and support them.</p></details>
+          <details><summary>Can I use Helpi without downloading an APK?</summary><p>Yes. Open the community app in your browser. On supported phones, use Install Helpi in the footer to add it to your home screen.</p></details>
+          <details><summary>Can a Helpi administrator review a conversation?</summary><p>An authorized administrator may review messages for a reported or documented safety concern. Each review is recorded in the administrator audit trail.</p></details>
         </div>
       </section>
 
