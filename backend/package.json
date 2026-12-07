@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "prisma generate --schema=prisma/schema.prisma && nest build",
+    "test:chat": "node --test test/messages.flow.test.cjs",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main.js",
