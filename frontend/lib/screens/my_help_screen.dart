@@ -49,13 +49,8 @@ class _MyHelpScreenState extends State<MyHelpScreen> {
           ...items.map((x) => Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
-                  title: Text(
-                    x['title']?.toString().trim().isNotEmpty == true
-                        ? x['title'].toString()
-                        : l.category((x['category'] ?? 'OTHER').toString()),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  title:
+                      Text(l.category((x['category'] ?? 'OTHER').toString())),
                   subtitle: Text(
                       '${x['currency'] ?? ''} ${fromMinorUnits((x['goalMinor'] ?? 0) as num, (x['currency'] ?? '').toString()).toStringAsFixed(currencyMinorDigits((x['currency'] ?? '').toString()))} requested · ${(x['status'] ?? '').toString().replaceAll('_', ' ').toLowerCase()}'),
                   trailing: const Icon(Icons.chevron_right),

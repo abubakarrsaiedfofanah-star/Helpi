@@ -20,8 +20,6 @@ class CaseCreateScreen extends StatefulWidget {
 }
 
 class _CaseCreateScreenState extends State<CaseCreateScreen> {
-  final title = TextEditingController();
-  final description = TextEditingController();
   final goal = TextEditingController();
   final alias = TextEditingController();
   final currencyInput = TextEditingController(text: 'KES');
@@ -128,8 +126,6 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
 
   @override
   void dispose() {
-    title.dispose();
-    description.dispose();
     goal.dispose();
     alias.dispose();
     currencyInput.dispose();
@@ -138,21 +134,6 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
 
   Future<void> save() async {
     final l = AppLocalizations(context.read<AppState>().locale);
-    if (title.text.trim().length < 5) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Add a request title of at least 5 characters.')),
-      );
-      return;
-    }
-    if (description.text.trim().length < 20) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content:
-                Text('Describe the support needed in at least 20 characters.')),
-      );
-      return;
-    }
     if (!countryEnabled) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -187,8 +168,6 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
     setState(() => busy = true);
     try {
       await context.read<AppState>().api.createCase({
-        'title': title.text.trim(),
-        'description': description.text.trim(),
         'category': category!,
         'goalMinor': toMinorUnits(amount, currencyInput.text),
         'currency': currencyInput.text.trim().toUpperCase(),
@@ -418,35 +397,6 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
                 ),
                 const SizedBox(height: 8),
                 const SizedBox(height: 18),
-                TextField(
-                  controller: title,
-                  enabled: !busy,
-                  textCapitalization: TextCapitalization.sentences,
-                  maxLength: 100,
-                  decoration: const InputDecoration(
-                    labelText: 'Request title',
-                    hintText: 'What support is needed?',
-                    prefixIcon: Icon(Icons.title),
-                  ),
-                ),
-                TextField(
-                  controller: description,
-                  enabled: !busy,
-                  textCapitalization: TextCapitalization.sentences,
-                  minLines: 3,
-                  maxLines: 6,
-                  maxLength: 2000,
-                  decoration: const InputDecoration(
-                    labelText: 'Tell helpers more',
-                    hintText:
-                        'Explain what the support is for and how it will help.',
-                    helperText:
-                        'Visible to helpers. Do not include passwords, account numbers, or exact addresses.',
-                    alignLabelWithHint: true,
-                    prefixIcon: Icon(Icons.notes_outlined),
-                  ),
-                ),
-                const SizedBox(height: 8),
                 TextField(
                   controller: goal,
                   enabled: !busy,

@@ -281,18 +281,6 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         (item['countryCode'] ?? '').toString(),
                         style: const TextStyle(color: Colors.white70),
                       ),
-                      if (item['title']?.toString().trim().isNotEmpty ==
-                          true) ...[
-                        const SizedBox(height: 14),
-                        Text(
-                          item['title'].toString(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 23,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -323,26 +311,6 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     ),
                   ),
                 ),
-                if (item['description']?.toString().trim().isNotEmpty == true)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'What support is needed',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            item['description'].toString(),
-                            style: const TextStyle(height: 1.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
                 if (!isOwnRequest) ...[
                   const SizedBox(height: 8),
                   Align(

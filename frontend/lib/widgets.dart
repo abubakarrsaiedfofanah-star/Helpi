@@ -119,16 +119,6 @@ class CaseCard extends StatelessWidget {
               const Spacer(),
             ]),
             const SizedBox(height: 10),
-            if (item['title']?.toString().trim().isNotEmpty == true) ...[
-              Text(
-                item['title'].toString(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-            ],
             const SizedBox(height: 4),
             Text(
               '$currency ${requested.toStringAsFixed(currencyMinorDigits(currency))} requested',

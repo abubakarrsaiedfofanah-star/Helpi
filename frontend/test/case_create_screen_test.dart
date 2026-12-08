@@ -5,7 +5,8 @@ import 'package:helpi/screens/case_create_screen.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  testWidgets('request form includes details and country selection',
+  testWidgets(
+      'request form captures amount and country without asking its purpose',
       (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
@@ -24,8 +25,9 @@ void main() {
 
     expect(find.text('Country for this request'), findsOneWidget);
     expect(find.text('Request currency: KES'), findsOneWidget);
-    expect(find.text('Request title'), findsOneWidget);
-    expect(find.text('Tell helpers more'), findsOneWidget);
+    expect(find.text('Request title'), findsNothing);
+    expect(find.text('Tell helpers more'), findsNothing);
+    expect(find.text('Describe the need'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

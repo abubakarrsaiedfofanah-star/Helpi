@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma.service';
 export class PublicController {
   constructor(private readonly p: PrismaService) {}
   @Get('cases') async cases(@Query('country') country?: string, @Query('category') category?: string) {
-    return this.p.helpCase.findMany({where:{status:'PUBLISHED',...(country?{countryCode:country.toUpperCase()}:{}),...(category?{category:category.toUpperCase() as any}:{})},select:{id:true,title:true,description:true,category:true,goalMinor:true,currency:true,countryCode:true,city:true,createdAt:true,updatedAt:true},orderBy:{updatedAt:'desc'},take:50});
+    return this.p.helpCase.findMany({where:{status:'PUBLISHED',...(country?{countryCode:country.toUpperCase()}:{}),...(category?{category:category.toUpperCase() as any}:{})},select:{id:true,title:true,category:true,goalMinor:true,currency:true,countryCode:true,city:true,createdAt:true,updatedAt:true},orderBy:{updatedAt:'desc'},take:50});
   }
   @Get('countries/:code') async country(@Param('code') code:string){const countryCode=code.toUpperCase();const [cases,organizations,projects]=await Promise.all([this.p.helpCase.count({where:{countryCode,status:'PUBLISHED'}}),this.p.organization.count({where:{countryCode,status:'VERIFIED'}}),this.p.project.count({where:{countryCode,status:{in:['PLANNING','ACTIVE','COMPLETED']}}})]);return{countryCode,cases,organizations,projects};}
   @Get('impact') async impact(@Query('country') country?:string){return this.p.publicImpactSnapshot.findMany({where:country?{countryCode:country.toUpperCase()}:undefined,orderBy:{capturedAt:'desc'},take:100});}

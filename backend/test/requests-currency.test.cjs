@@ -3,7 +3,7 @@ const test = require('node:test');
 const { CasesService } = require('../dist/cases/cases.service');
 const { CurrencyController } = require('../dist/currency/currency.controller');
 
-test('help requests retain their title, description, country, and selected currency', async () => {
+test('help requests store the amount, category, country, and currency without a personal explanation', async () => {
   let saved;
   const service = new CasesService(
     { helpCase: { create: async (input) => { saved = input.data; return input.data; } } },
@@ -11,16 +11,14 @@ test('help requests retain their title, description, country, and selected curre
   );
 
   await service.create('member-1', {
-    title: 'School transport support',
-    description: 'I need help covering transport to attend classes this term.',
     category: 'OTHER',
     goalMinor: 12500,
     currency: 'usd',
     countryCode: 'gh',
   });
 
-  assert.equal(saved.title, 'School transport support');
-  assert.equal(saved.description, 'I need help covering transport to attend classes this term.');
+  assert.equal(saved.title, 'Financial support request');
+  assert.equal(saved.description, 'Contact directly to discuss support.');
   assert.equal(saved.goalMinor, 12500);
   assert.equal(saved.currency, 'USD');
   assert.equal(saved.countryCode, 'GH');
@@ -33,8 +31,6 @@ test('help requests reject a currency not enabled for their selected country', a
   );
   await assert.rejects(
     service.create('member-1', {
-      title: 'School transport support',
-      description: 'I need help covering transport to attend classes this term.',
       category: 'OTHER',
       goalMinor: 12500,
       currency: 'USD',
@@ -42,6 +38,19 @@ test('help requests reject a currency not enabled for their selected country', a
     }),
     (error) => error.getStatus?.() === 403,
   );
+});
+
+test('public request listings do not return a purpose or narrative field', async () => {
+  let query;
+  const service = new CasesService(
+    { helpCase: { findMany: async (input) => { query = input; return []; } } },
+    {},
+  );
+
+  await service.list();
+
+  assert.equal(query.select.title, undefined);
+  assert.equal(query.select.description, undefined);
 });
 
 test('currency conversion supplies daily KES rates when no custom provider is configured', async (t) => {

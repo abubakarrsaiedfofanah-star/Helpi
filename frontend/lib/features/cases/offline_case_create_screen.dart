@@ -18,8 +18,6 @@ class OfflineCaseCreateScreen extends StatefulWidget {
 }
 
 class _OfflineCaseCreateScreenState extends State<OfflineCaseCreateScreen> {
-  final titleCtrl = TextEditingController();
-  final descriptionCtrl = TextEditingController();
   final goalCtrl = TextEditingController();
   final cityCtrl = TextEditingController();
   String? category;
@@ -72,8 +70,6 @@ class _OfflineCaseCreateScreenState extends State<OfflineCaseCreateScreen> {
 
   @override
   void dispose() {
-    titleCtrl.dispose();
-    descriptionCtrl.dispose();
     goalCtrl.dispose();
     cityCtrl.dispose();
     super.dispose();
@@ -82,13 +78,10 @@ class _OfflineCaseCreateScreenState extends State<OfflineCaseCreateScreen> {
   Future<void> saveDraftOffline() async {
     final goal = double.tryParse(goalCtrl.text.trim()) ?? 0.0;
 
-    if (titleCtrl.text.trim().length < 5 ||
-        descriptionCtrl.text.trim().length < 20 ||
-        category == null ||
-        goal <= 0) {
+    if (category == null || goal <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'Enter a title, explain the need, choose a group, and add a valid amount.')));
+          content:
+              Text('Choose your group and enter the amount you are seeking.')));
       return;
     }
 
@@ -97,8 +90,6 @@ class _OfflineCaseCreateScreenState extends State<OfflineCaseCreateScreen> {
 
     try {
       await OfflineManager.enqueueOfflineAction('/cases', 'POST', {
-        'title': titleCtrl.text.trim(),
-        'description': descriptionCtrl.text.trim(),
         'category': category!,
         'goalMinor': toMinorUnits(goal, currency),
         'currency': currency,
@@ -156,26 +147,6 @@ class _OfflineCaseCreateScreenState extends State<OfflineCaseCreateScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          TextField(
-            controller: titleCtrl,
-            maxLength: 100,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-                labelText: 'Request title',
-                hintText: 'What support is needed?'),
-          ),
-          TextField(
-            controller: descriptionCtrl,
-            minLines: 3,
-            maxLines: 5,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-                labelText: 'Describe the need',
-                helperText:
-                    'Do not include passwords, account numbers, or exact addresses.'),
-          ),
-          const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: countries.any((item) => item['code'] == country)
                 ? country
