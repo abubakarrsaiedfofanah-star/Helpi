@@ -51,7 +51,7 @@ For local development, copy `.env.example` to `.env`, keep its local `DATABASE_U
 
 The NestJS entry point loads `.env` automatically. Development CORS allows loopback origins on any port; production must use explicit `CORS_ORIGINS` values. Set unique secrets before production and keep `EXPOSE_DEV_TOKENS=false`.
 
-For live currency conversion, set `FX_PROVIDER_URL` to an FX API endpoint that accepts `base` and `symbols` query parameters and returns a `rates` object (for example, `{ "rates": { "USD": 1.08 } }`). Without it, Helpi still lets members select currencies for requests, but the converter reports that live rates are unavailable instead of showing fixed example rates.
+For a custom exchange-rate provider, set `FX_PROVIDER_URL` to an endpoint that accepts `base` and `symbols` query parameters and returns a `rates` object (for example, `{ "rates": { "USD": 1.08 } }`). Without it, the converter uses a daily reference-rate feed with two public mirrors. These estimates are informational and may lag; they are not payment quotes. Request amounts stay in the requester's selected country currency.
 
 For production sign-ups, configure either a custom `EMAIL_WEBHOOK_URL` plus `EMAIL_WEBHOOK_SECRET`, or `RESEND_API_KEY` and `EMAIL_VERIFICATION_BASE_URL`. The Resend integration sends the verification message through Resend's email API. Set `EMAIL_FROM` to a sender on a verified domain when you own one; without a domain, the default `Helpi <onboarding@resend.dev>` is for Resend's limited testing and is not suitable for general public sign-ups. Resend may restrict testing to the account owner address. The verification link opens the `/community/` Flutter web app and expires after 30 minutes.
 

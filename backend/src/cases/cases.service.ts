@@ -7,6 +7,8 @@ import { CaseCategory } from './dto';
 
 const publicCaseFields = {
   id: true,
+  title: true,
+  description: true,
   category: true,
   goalMinor: true,
   currency: true,
@@ -84,8 +86,8 @@ export class CasesService {
 
     return this.prisma.helpCase.create({
       data: {
-        title: 'Financial support request',
-        description: 'Contact directly to discuss support.',
+        title: dto.title?.trim() || 'Financial support request',
+        description: dto.description?.trim() || 'Contact directly to discuss support.',
         category: dto.category,
         goalMinor: dto.goalMinor,
         currency: dto.currency.toUpperCase(),

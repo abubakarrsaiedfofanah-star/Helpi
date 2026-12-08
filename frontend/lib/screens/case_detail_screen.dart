@@ -26,7 +26,10 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     try {
       final state = context.read<AppState>();
       final thread = state.demoMode
-          ? {'id': 'demo-direct-${widget.item['id']}', 'title': 'Support request'}
+          ? {
+              'id': 'demo-direct-${widget.item['id']}',
+              'title': 'Support request'
+            }
           : await state.api.startCaseChat(widget.item['id'].toString());
       if (!mounted) return;
       await Navigator.push(
@@ -191,36 +194,37 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: isOwnRequest ? null : SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: contacting ? null : _messageRequester,
-                icon: contacting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.chat_bubble_outline),
-                label: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Text(contacting
-                      ? 'Opening chat…'
-                      : 'Message requester'),
+      bottomNavigationBar: isOwnRequest
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: contacting ? null : _messageRequester,
+                      icon: contacting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.chat_bubble_outline),
+                      label: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Text(
+                            contacting ? 'Opening chat…' : 'Message requester'),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -262,9 +266,13 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         children: [
                           _requesterAvatar(item),
                           const SizedBox(width: 12),
-                          Expanded(child: Text(
+                          Expanded(
+                              child: Text(
                             _requesterName(item),
-                            style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 23,
+                                fontWeight: FontWeight.w900),
                           )),
                         ],
                       ),
@@ -273,6 +281,18 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         (item['countryCode'] ?? '').toString(),
                         style: const TextStyle(color: Colors.white70),
                       ),
+                      if (item['title']?.toString().trim().isNotEmpty ==
+                          true) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          item['title'].toString(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 23,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -303,6 +323,26 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     ),
                   ),
                 ),
+                if (item['description']?.toString().trim().isNotEmpty == true)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'What support is needed',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            item['description'].toString(),
+                            style: const TextStyle(height: 1.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 if (!isOwnRequest) ...[
                   const SizedBox(height: 8),
                   Align(
@@ -336,7 +376,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     final currency = (widget.item['currency'] ?? '').toString();
     return value is num
         ? fromMinorUnits(value, currency)
-        : fromMinorUnits(double.tryParse(value?.toString() ?? '') ?? 0, currency);
+        : fromMinorUnits(
+            double.tryParse(value?.toString() ?? '') ?? 0, currency);
   }
 
   Widget _requesterAvatar(Map<String, dynamic> item) {
@@ -345,10 +386,14 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     final photoUserId = !identityIsAnonymous && owner is Map
         ? owner['profilePhotoUserId']?.toString()
         : null;
-    final updatedAt = owner is Map ? owner['profilePhotoUpdatedAt']?.toString() : null;
+    final updatedAt =
+        owner is Map ? owner['profilePhotoUpdatedAt']?.toString() : null;
     final photoUrl = photoUserId == null
         ? null
-        : context.read<AppState>().api.profilePhotoUrl(photoUserId, version: updatedAt);
+        : context
+            .read<AppState>()
+            .api
+            .profilePhotoUrl(photoUserId, version: updatedAt);
     return CircleAvatar(
       radius: 24,
       backgroundColor: Colors.white24,

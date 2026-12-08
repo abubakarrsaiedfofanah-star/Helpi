@@ -20,12 +20,17 @@ class CaseCreateScreen extends StatefulWidget {
 }
 
 class _CaseCreateScreenState extends State<CaseCreateScreen> {
+  final title = TextEditingController();
+  final description = TextEditingController();
   final goal = TextEditingController();
   final alias = TextEditingController();
   final currencyInput = TextEditingController(text: 'KES');
   String? category;
   String country = 'KE';
   List<String> currencies = const [];
+  List<Map<String, dynamic>> countryOptions = const [];
+  bool countryEnabled = true;
+  int _currencyRequestId = 0;
   bool busy = false;
   bool anonymous = false;
   late bool postingForSomeoneElse;
@@ -51,35 +56,80 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
   }
 
   Future<void> _loadCurrency() async {
+    final requestId = ++_currencyRequestId;
+    final selectedCountry = country;
+    final api = context.read<AppState>().api;
+    if (countryOptions.isEmpty) {
+      try {
+        final data = jsonDecode(
+          await rootBundle.loadString('lib/data/countries.json'),
+        ) as List<dynamic>;
+        final options = data
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .where((item) => item['code'] is String && item['name'] is String)
+            .toList();
+        if (mounted) setState(() => countryOptions = options);
+      } catch (_) {}
+    }
+
     try {
-      final config = await context.read<AppState>().api.countryOperations(country);
+      final config = await api.countryOperations(selectedCountry);
       final configured = config['currencies'];
       if (configured is List) {
-        final choices = configured.whereType<String>().map((x)=>x.toUpperCase()).where((x)=>RegExp(r'^[A-Z]{3}$').hasMatch(x)).toSet().toList();
-        if (mounted) setState(() { currencies=choices; currencyInput.text=choices.isEmpty?'':choices.first; });
-        return;
+        final choices = _validCurrencyCodes(configured);
+        if (config['configured'] == true || choices.isNotEmpty) {
+          if (mounted && requestId == _currencyRequestId) {
+            setState(() {
+              currencies = choices;
+              countryEnabled = config['enabled'] != false;
+              currencyInput.text = choices.isEmpty ? '' : choices.first;
+            });
+          }
+          return;
+        }
       }
-    } catch (_) { }
-    try {
-      final countries = jsonDecode(
-        await rootBundle.loadString('lib/data/countries.json'),
-      ) as List<dynamic>;
-      final entry = countries.cast<Map<String, dynamic>>().firstWhere(
-            (countryEntry) => countryEntry['code'] == country,
-            orElse: () => <String, dynamic>{},
-          );
-      if (mounted && entry['currency'] != null) {
-        setState(() { currencyInput.text = entry['currency'].toString(); currencies=[currencyInput.text]; });
-      }
-    } catch (_) {
-      if (mounted && country == 'KE') {
-        setState(() { currencyInput.text = 'KES'; currencies=['KES']; });
-      }
+    } catch (_) {}
+
+    final entry = countryOptions.cast<Map<String, dynamic>>().firstWhere(
+          (countryEntry) => countryEntry['code'] == selectedCountry,
+          orElse: () => <String, dynamic>{},
+        );
+    final localCurrency = entry['currency']?.toString().toUpperCase();
+    if (mounted && requestId == _currencyRequestId) {
+      setState(() {
+        countryEnabled = true;
+        currencies = localCurrency != null &&
+                RegExp(r'^[A-Z]{3}$').hasMatch(localCurrency)
+            ? [localCurrency]
+            : const [];
+        currencyInput.text = currencies.isEmpty ? '' : currencies.first;
+      });
     }
+  }
+
+  List<String> _validCurrencyCodes(Iterable<dynamic> values) => values
+      .whereType<String>()
+      .map((value) => value.toUpperCase())
+      .where((value) => RegExp(r'^[A-Z]{3}$').hasMatch(value))
+      .toSet()
+      .toList();
+
+  void _selectCountry(String? value) {
+    if (value == null) return;
+    setState(() {
+      country = value;
+      currencies = const [];
+      currencyInput.clear();
+      countryEnabled = true;
+    });
+    _loadCurrency();
   }
 
   @override
   void dispose() {
+    title.dispose();
+    description.dispose();
     goal.dispose();
     alias.dispose();
     currencyInput.dispose();
@@ -88,6 +138,28 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
 
   Future<void> save() async {
     final l = AppLocalizations(context.read<AppState>().locale);
+    if (title.text.trim().length < 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Add a request title of at least 5 characters.')),
+      );
+      return;
+    }
+    if (description.text.trim().length < 20) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content:
+                Text('Describe the support needed in at least 20 characters.')),
+      );
+      return;
+    }
+    if (!countryEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('Requests are currently unavailable in $country.')),
+      );
+      return;
+    }
     if (currencyInput.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -115,6 +187,8 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
     setState(() => busy = true);
     try {
       await context.read<AppState>().api.createCase({
+        'title': title.text.trim(),
+        'description': description.text.trim(),
         'category': category!,
         'goalMinor': toMinorUnits(amount, currencyInput.text),
         'currency': currencyInput.text.trim().toUpperCase(),
@@ -244,24 +318,76 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                DropdownButtonFormField<String>(
+                  initialValue:
+                      countryOptions.any((item) => item['code'] == country)
+                          ? country
+                          : null,
+                  isExpanded: true,
+                  items: countryOptions.map((item) {
+                    final code = item['code'].toString();
+                    final localCurrency = item['currency']?.toString() ?? '';
+                    return DropdownMenuItem(
+                      value: code,
+                      child: Text(
+                        '${item['name']} ($code)${localCurrency.isEmpty ? '' : ' · $localCurrency'}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: busy ? null : _selectCountry,
+                  decoration: const InputDecoration(
+                    labelText: 'Country for this request',
+                    prefixIcon: Icon(Icons.public_outlined),
+                  ),
+                ),
+                if (!countryEnabled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Requests are currently unavailable in $country.',
+                      style:
+                          TextStyle(color: Theme.of(context).colorScheme.error),
+                    ),
+                  ),
+                if (currencies.isEmpty && countryEnabled)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                        'No request currency is configured for this country.'),
+                  ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.language, color: orange),
+                  leading: const Icon(Icons.currency_exchange, color: orange),
                   title: Text(
-                    '$country · ${currencyInput.text}',
+                    currencyInput.text.isEmpty
+                        ? 'Request currency unavailable'
+                        : 'Request currency: ${currencyInput.text}',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  subtitle: Text(postingForSomeoneElse
-                      ? 'Choose a currency supported in this country.'
-                      : 'Choose a currency supported in your country.'),
+                  subtitle: const Text(
+                      'Amounts stay in the currency selected for this country.'),
                 ),
                 if (currencies.length > 1)
                   DropdownButtonFormField<String>(
-                    initialValue: currencies.contains(currencyInput.text) ? currencyInput.text : currencies.first,
-                    isExpanded:true,
-                    items:currencies.map((code)=>DropdownMenuItem(value:code,child:Text(code))).toList(),
-                    onChanged:busy?null:(value){if(value!=null)setState(()=>currencyInput.text=value);},
-                    decoration:const InputDecoration(labelText:'Request currency',prefixIcon:Icon(Icons.currency_exchange)),
+                    initialValue: currencies.contains(currencyInput.text)
+                        ? currencyInput.text
+                        : currencies.first,
+                    isExpanded: true,
+                    items: currencies
+                        .map((code) =>
+                            DropdownMenuItem(value: code, child: Text(code)))
+                        .toList(),
+                    onChanged: busy
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => currencyInput.text = value);
+                            }
+                          },
+                    decoration: const InputDecoration(
+                        labelText: 'Request currency',
+                        prefixIcon: Icon(Icons.currency_exchange)),
                   ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
@@ -293,11 +419,43 @@ class _CaseCreateScreenState extends State<CaseCreateScreen> {
                 const SizedBox(height: 8),
                 const SizedBox(height: 18),
                 TextField(
+                  controller: title,
+                  enabled: !busy,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLength: 100,
+                  decoration: const InputDecoration(
+                    labelText: 'Request title',
+                    hintText: 'What support is needed?',
+                    prefixIcon: Icon(Icons.title),
+                  ),
+                ),
+                TextField(
+                  controller: description,
+                  enabled: !busy,
+                  textCapitalization: TextCapitalization.sentences,
+                  minLines: 3,
+                  maxLines: 6,
+                  maxLength: 2000,
+                  decoration: const InputDecoration(
+                    labelText: 'Tell helpers more',
+                    hintText:
+                        'Explain what the support is for and how it will help.',
+                    helperText:
+                        'Visible to helpers. Do not include passwords, account numbers, or exact addresses.',
+                    alignLabelWithHint: true,
+                    prefixIcon: Icon(Icons.notes_outlined),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
                   controller: goal,
                   enabled: !busy,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp('^\\d*\\.?\\d{0,${currencyMinorDigits(currencyInput.text)}}'))],
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(
+                        '^\\d*\\.?\\d{0,${currencyMinorDigits(currencyInput.text)}}'))
+                  ],
                   decoration: InputDecoration(
                     labelText: l.get(postingForSomeoneElse
                         ? 'amount_they_seek'

@@ -104,13 +104,31 @@ class CaseCard extends StatelessWidget {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: orange.withValues(alpha: .1), borderRadius: BorderRadius.circular(30)),
-                child: Text(caseCategoryLabel((item['category'] ?? 'OTHER').toString()), style: const TextStyle(color: orange, fontSize: 11, fontWeight: FontWeight.bold)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                    color: orange.withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(30)),
+                child: Text(
+                    caseCategoryLabel((item['category'] ?? 'OTHER').toString()),
+                    style: const TextStyle(
+                        color: orange,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold)),
               ),
               const Spacer(),
             ]),
             const SizedBox(height: 10),
+            if (item['title']?.toString().trim().isNotEmpty == true) ...[
+              Text(
+                item['title'].toString(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+            ],
             const SizedBox(height: 4),
             Text(
               '$currency ${requested.toStringAsFixed(currencyMinorDigits(currency))} requested',
