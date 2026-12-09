@@ -12,6 +12,8 @@ const bool helpiDemoMode =
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final api = Api();
   final storage = const FlutterSecureStorage();
+  static const _storageTimeout = Duration(seconds: 4);
+  static const _restoreRequestTimeout = Duration(seconds: 9);
   bool loading = true;
   String? access;
   bool welcomePending = false;
@@ -66,7 +68,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<bool> _refreshExpiredSession() async {
     if (helpiDemoMode) return false;
-    final refreshToken = await storage.read(key: 'refresh');
+    final refreshToken = await _readStored('refresh');
     if (refreshToken == null || refreshToken.isEmpty) return false;
     try {
       await _set(await api.refresh(refreshToken));
@@ -141,45 +143,61 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       ];
 
   Future<void> restore() async {
-    final savedLocale = await storage.read(key: 'preferred_locale');
-    if (AppLocalizations.supportedLanguages.containsKey(savedLocale)) {
-      locale = savedLocale!;
-    }
-    if (helpiDemoMode) {
-      access = 'demo-access';
-      user = {
-        'id': 'demo-user',
-        'name': 'Helpi Demo User',
-        'email': 'demo@helpi.local',
-        'countryCode': 'KE',
-        'publicAlias': 'Demo Member',
-      };
-      loading = false;
-      notifyListeners();
-      return;
-    }
+    try {
+      final savedLocale = await _readStored('preferred_locale');
+      if (AppLocalizations.supportedLanguages.containsKey(savedLocale)) {
+        locale = savedLocale!;
+      }
+      if (helpiDemoMode) {
+        access = 'demo-access';
+        user = {
+          'id': 'demo-user',
+          'name': 'Helpi Demo User',
+          'email': 'demo@helpi.local',
+          'countryCode': 'KE',
+          'publicAlias': 'Demo Member',
+        };
+        return;
+      }
 
-    access = await storage.read(key: 'access');
-    if (access != null) {
-      api.token = access;
-      try {
-        user = await api.me();
-      } catch (_) {
-        final refresh = await storage.read(key: 'refresh');
-        if (refresh != null) {
-          try {
-            final r = await api.refresh(refresh);
-            await _set(r);
-          } catch (_) {
+      access = await _readStored('access');
+      if (access != null && access!.isNotEmpty) {
+        api.token = access;
+        try {
+          user = await api.me().timeout(_restoreRequestTimeout);
+        } catch (_) {
+          final refresh = await _readStored('refresh');
+          if (refresh != null && refresh.isNotEmpty) {
+            try {
+              final r =
+                  await api.refresh(refresh).timeout(_restoreRequestTimeout);
+              await _set(r);
+            } catch (_) {
+              await _clear();
+            }
+          } else {
             await _clear();
           }
-        } else {
-          await _clear();
         }
       }
+    } catch (_) {
+      // A device storage/plugin error should not strand the user on the
+      // startup spinner. They can still sign in and use an in-memory session.
+      access = null;
+      user = null;
+      api.token = null;
+    } finally {
+      loading = false;
+      notifyListeners();
     }
-    loading = false;
-    notifyListeners();
+  }
+
+  Future<String?> _readStored(String key) async {
+    try {
+      return await storage.read(key: key).timeout(_storageTimeout);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<String?> login(String email, String password, {String? mfa}) async {
@@ -308,17 +326,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
     api.token = access;
-    await storage.write(key: 'access', value: r['accessToken']);
-    await storage.write(key: 'refresh', value: r['refreshToken']);
     notifyListeners();
+    try {
+      await Future.wait([
+        storage
+            .write(key: 'access', value: r['accessToken'])
+            .timeout(_storageTimeout),
+        storage
+            .write(key: 'refresh', value: r['refreshToken'])
+            .timeout(_storageTimeout),
+      ]);
+    } catch (_) {
+      // Keep this signed-in session usable even if persistent storage is
+      // unavailable; a later app launch will ask the user to sign in again.
+    }
   }
 
   Future<void> _clear() async {
     access = null;
     user = null;
     api.token = null;
-    await storage.delete(key: 'access');
-    await storage.delete(key: 'refresh');
+    try {
+      await Future.wait([
+        storage.delete(key: 'access').timeout(_storageTimeout),
+        storage.delete(key: 'refresh').timeout(_storageTimeout),
+      ]);
+    } catch (_) {
+      // Clearing in-memory credentials is sufficient for this app process.
+    }
   }
 
   Future<void> logout() async {
